@@ -22,6 +22,7 @@ echo <<<'PAGE'
           </div>
         </header>
 
+        <div id="login-success-slot"><!-- RCS:LOGIN_SUCCESS --></div>
         <div id="login-error-slot"><!-- RCS:LOGIN_ERROR --></div>
         <form action="/login" method="post" class="flex flex-col gap-5" data-auth-form>
           <!-- RCS:LOGIN_CSRF -->
@@ -56,6 +57,13 @@ echo <<<'PAGE'
         </form>
 
         <footer class="pt-5 border-t border-border flex flex-col gap-3 text-center">
+          <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">
+            New to Rolando Construction Supply?
+          </p>
+          <a href="/signup" class="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 bg-surface hover:bg-primary-tint text-primary border border-primary font-label text-label-lg rounded transition-colors duration-state-change whitespace-nowrap">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">person_add</span>
+            <span data-design-text-token="label-lg">Create a Customer Account</span>
+          </a>
           <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">
             Just checking a delivery? No account needed.
           </p>

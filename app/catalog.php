@@ -124,6 +124,106 @@ function catalog_product(int $id): ?array
     return $product ?: null;
 }
 
+function catalog_shop_categories(): array
+{
+    $statement = db()->query(
+        'SELECT id, name, slug
+         FROM categories
+         WHERE is_active = 1
+         ORDER BY name'
+    );
+    return $statement->fetchAll();
+}
+
+function catalog_shop_products(string $search = '', string $categorySlug = '', bool $inStockOnly = false, string $sort = 'name'): array
+{
+    $orderBy = match ($sort) {
+        'price_asc' => 'p.selling_price ASC, p.name ASC',
+        'price_desc' => 'p.selling_price DESC, p.name ASC',
+        'newest' => 'p.created_at DESC, p.name ASC',
+        default => 'p.name ASC',
+    };
+    $sql = 'SELECT p.id, p.category_id, p.sku, p.barcode, p.name, p.description, p.unit,
+                   p.selling_price, c.name AS category_name, c.slug AS category_slug,
+                   COALESCE(i.quantity, 0) AS quantity
+            FROM products p
+            INNER JOIN categories c ON c.id = p.category_id AND c.is_active = 1
+            LEFT JOIN inventory i ON i.product_id = p.id
+            WHERE p.is_archived = 0';
+    $params = [];
+    if ($search !== '') {
+        $sql .= ' AND (p.name LIKE :name_search OR p.sku LIKE :sku_search OR p.barcode LIKE :barcode_search OR p.description LIKE :description_search)';
+        $like = '%' . $search . '%';
+        $params += [
+            'name_search' => $like,
+            'sku_search' => $like,
+            'barcode_search' => $like,
+            'description_search' => $like,
+        ];
+    }
+    if ($categorySlug !== '') {
+        $sql .= ' AND c.slug = :category_slug';
+        $params['category_slug'] = $categorySlug;
+    }
+    if ($inStockOnly) {
+        $sql .= ' AND COALESCE(i.quantity, 0) > 0';
+    }
+    $sql .= ' ORDER BY ' . $orderBy . ' LIMIT 1000';
+    $statement = db()->prepare($sql);
+    $statement->execute($params);
+    return $statement->fetchAll();
+}
+
+function catalog_shop_product(int $id): ?array
+{
+    $statement = db()->prepare(
+        'SELECT p.id, p.category_id, p.sku, p.barcode, p.name, p.description, p.unit,
+                p.selling_price, c.name AS category_name, c.slug AS category_slug,
+                COALESCE(i.quantity, 0) AS quantity
+         FROM products p
+         INNER JOIN categories c ON c.id = p.category_id AND c.is_active = 1
+         LEFT JOIN inventory i ON i.product_id = p.id
+         WHERE p.id = :id AND p.is_archived = 0'
+    );
+    $statement->execute(['id' => $id]);
+    $product = $statement->fetch();
+    return $product ?: null;
+}
+
+function catalog_stock_product_picker_id(string $label): ?int
+{
+    $label = trim($label);
+    if ($label === '') {
+        return null;
+    }
+
+    $statement = db()->prepare(
+        "SELECT id, name, sku
+         FROM products
+         WHERE is_archived = 0
+           AND (
+               name = :name
+               OR sku = :sku
+               OR CONCAT(name, ' [SKU: ', sku, ']') = :picker_label
+           )"
+    );
+    $statement->execute([
+        'name' => $label,
+        'sku' => $label,
+        'picker_label' => $label,
+    ]);
+    $matches = array_values(array_filter(
+        $statement->fetchAll(),
+        static fn(array $product): bool => $label === $product['name']
+            || $label === $product['sku']
+            || $label === $product['name'] . ' [SKU: ' . $product['sku'] . ']'
+    ));
+    if (count($matches) !== 1) {
+        return null;
+    }
+    return (int) $matches[0]['id'];
+}
+
 function catalog_product_count(string $search = '', int $categoryId = 0, bool $includeArchived = false): int
 {
     $sql = 'SELECT COUNT(*) FROM products p WHERE (:include_archived = 1 OR p.is_archived = 0)';
@@ -141,6 +241,34 @@ function catalog_product_count(string $search = '', int $categoryId = 0, bool $i
     $statement = db()->prepare($sql);
     $statement->execute($params);
     return (int) $statement->fetchColumn();
+}
+
+function catalog_save_staff_product(array $input): int
+{
+    $rawId = $input['product_id'] ?? '0';
+    if (!is_string($rawId) && !is_int($rawId)) {
+        throw new InvalidArgumentException('Choose a valid product.');
+    }
+    $rawId = trim((string) $rawId);
+    $id = filter_var($rawId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    if ($id === false) {
+        throw new InvalidArgumentException('Choose a valid product.');
+    }
+
+    $input['product_id'] = (int) $id;
+    if ($id > 0) {
+        $current = catalog_product((int) $id);
+        if ($current === null || (bool) $current['is_archived']) {
+            throw new DomainException('The product could not be found or is archived.');
+        }
+        $input['cost_price'] = (string) $current['cost_price'];
+        $input['reorder_level'] = (string) $current['reorder_level'];
+    } else {
+        $input['cost_price'] = '0.00';
+        $input['reorder_level'] = '0';
+    }
+
+    return catalog_save_product($input);
 }
 
 function catalog_normalize_price(mixed $value, string $label): string

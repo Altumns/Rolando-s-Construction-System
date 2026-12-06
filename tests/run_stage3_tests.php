@@ -270,19 +270,39 @@ try {
     ]);
     check($productPost['status'] === 303 && catalog_product($productId)['name'] === 'Stage 3 Web Edited ' . $suffix, 'product form edits the database record');
     check((int) catalog_product($productId)['quantity'] === 10, 'product form does not modify inventory');
+    check(
+        catalog_stock_product_picker_id($sku) === $productId
+            && catalog_stock_product_picker_id('Stage 3 Web Edited ' . $suffix) === $productId,
+        'stock-in picker resolves exact SKU and product name entries'
+    );
 
     $stockInPage = web_request('/owner/stock-in?item=' . rawurlencode($sku), $cookieJar);
+    check(str_contains($stockInPage['body'], 'name="product_picker"') && str_contains($stockInPage['body'], $sku), 'stock-in form offers a searchable catalog product picker');
+    $invalidStockIn = web_request('/owner/stock-in', $cookieJar, 'POST', [
+        'csrf_token' => form_token($stockInPage['body']),
+        'product_picker' => 'Unlisted product',
+        'quantity' => '1',
+    ]);
+    check($invalidStockIn['status'] === 303 && (int) catalog_product($productId)['quantity'] === 10, 'stock-in rejects typed values that do not match an existing product');
     $stockInPost = web_request('/owner/stock-in', $cookieJar, 'POST', [
         'csrf_token' => form_token($stockInPage['body']),
-        'product_id' => (string) $productId,
+        'product_picker' => catalog_product($productId)['name'],
         'quantity' => '1',
-        'reference' => 'TEST-WEB-RECEIPT',
-        'supplier' => '',
+        'supplier' => 'Stage 3 Web Supplier',
         'notes' => 'Web form movement test',
     ]);
     check($stockInPost['status'] === 303 && (int) catalog_product($productId)['quantity'] === 11, 'stock form updates inventory through the authenticated route');
     $historyPage = web_request('/owner/stock-movements?q=' . rawurlencode($sku), $cookieJar);
-    check($historyPage['status'] === 200 && str_contains($historyPage['body'], 'Web form movement test'), 'movement history page shows the saved reference and notes');
+    $latestStockIn = $pdo->prepare("SELECT notes FROM inventory_history WHERE product_id = ? AND movement_type = 'stock_in' ORDER BY id DESC LIMIT 1");
+    $latestStockIn->execute([$productId]);
+    $stockInNotes = (string) $latestStockIn->fetchColumn();
+    check(
+        $historyPage['status'] === 200
+            && str_contains($historyPage['body'], 'Web form movement test')
+            && str_contains($historyPage['body'], 'Generated reference: STK-'),
+        'stock-in confirmation and movement history show the generated reference and notes'
+    );
+    check(str_contains($stockInNotes, 'Reference: STK-') && str_contains($stockInNotes, 'Supplier: Stage 3 Web Supplier'), 'generated reference and supplier are recorded in stock history');
 
     echo 'Completed ' . $passed . ' Stage 3 checks.' . PHP_EOL;
     ob_end_flush();

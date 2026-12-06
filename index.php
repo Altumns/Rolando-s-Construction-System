@@ -15,18 +15,20 @@ header('X-Frame-Options: SAMEORIGIN');
 header('Cache-Control: no-store, private');
 
 $screens = [
-    'login_login', 'forgot_password_forgot_password', 'reset_password_reset_password',
+    'login_login', 'customer_signup', 'forgot_password_forgot_password', 'reset_password_reset_password',
     'owner_dashboard', 'owner_inventory_dashboard', 'owner_products', 'owner_stock_in', 'owner_stock_out',
     'owner_adjust_stock', 'owner_low_stock', 'owner_stock_counts',
     'owner_categories', 'owner_product_form', 'owner_stock_history',
     'owner_sales_history', 'assistant_sales_history', 'assistant_sale_receipt',
     'assistant_dashboard', 'assistant_pos_register', 'assistant_online_orders', 'assistant_customers',
+    'staff_products', 'staff_product_form',
     'shop_homepage_shop', 'product_catalog_shop_products', 'product_details_shop_product',
     'shopping_cart_shop_cart', 'checkout_shop_checkout', 'order_tracking_shop_track', 'order_history_shop_orders',
 ];
 
 $pageFiles = [
     'login_login' => 'auth/login', 'forgot_password_forgot_password' => 'auth/forgot_password',
+    'customer_signup' => 'auth/signup',
     'reset_password_reset_password' => 'auth/reset_password',
     'owner_dashboard' => 'owner/dashboard', 'owner_inventory_dashboard' => 'owner/inventory',
     'owner_products' => 'owner/products', 'owner_categories' => 'owner/categories',
@@ -37,6 +39,7 @@ $pageFiles = [
     'assistant_dashboard' => 'staff/dashboard', 'assistant_pos_register' => 'staff/pos_register',
     'assistant_sales_history' => 'staff/sales_history', 'assistant_sale_receipt' => 'staff/sale_receipt',
     'assistant_customers' => 'staff/customers', 'assistant_online_orders' => 'staff/online_orders',
+    'staff_products' => 'staff/products', 'staff_product_form' => 'staff/product_form',
     'shop_homepage_shop' => 'shop/homepage', 'product_catalog_shop_products' => 'shop/products',
     'product_details_shop_product' => 'shop/product_details', 'shopping_cart_shop_cart' => 'shop/cart',
     'checkout_shop_checkout' => 'shop/checkout', 'order_history_shop_orders' => 'shop/orders',
@@ -44,7 +47,7 @@ $pageFiles = [
 ];
 
 $routes = [
-    '/' => 'login_login', '/login' => 'login_login', '/logout' => 'login_login',
+    '/' => 'login_login', '/login' => 'login_login', '/signup' => 'customer_signup', '/logout' => 'login_login',
     '/forgot-password' => 'forgot_password_forgot_password', '/reset-password' => 'reset_password_reset_password',
     '/owner/dashboard' => 'owner_dashboard', '/owner/inventory' => 'owner_inventory_dashboard',
     '/owner/products' => 'owner_products', '/owner/products/new' => 'owner_product_form',
@@ -58,6 +61,8 @@ $routes = [
     '/owner/low-stock' => 'owner_low_stock', '/owner/stock-counts' => 'owner_stock_counts',
     '/staff/dashboard' => 'assistant_dashboard', '/staff/pos' => 'assistant_pos_register',
     '/staff/orders' => 'assistant_online_orders', '/staff/customers' => 'assistant_customers',
+    '/staff/products' => 'staff_products', '/staff/products/new' => 'staff_product_form',
+    '/staff/products/edit' => 'staff_product_form', '/staff/products/save' => 'staff_product_form',
     '/shop' => 'shop_homepage_shop', '/shop/products' => 'product_catalog_shop_products',
     '/shop/product' => 'product_details_shop_product', '/shop/cart' => 'shopping_cart_shop_cart',
     '/shop/checkout' => 'checkout_shop_checkout', '/shop/track' => 'order_tracking_shop_track',
@@ -82,6 +87,7 @@ if (!$screenExists) {
 }
 $currentPath = in_array($route, ['/owner/stock-out', '/owner/adjust-stock'], true) ? '/owner/stock-in' : $route;
 if (str_starts_with($route, '/owner/products/')) $currentPath = '/owner/products';
+if (str_starts_with($route, '/staff/products')) $currentPath = '/staff/products';
 
 function response_page(int $status, string $heading, string $message): void
 {
@@ -116,6 +122,39 @@ if ($method === 'POST' && !csrf_is_valid($_POST['csrf_token'] ?? null)) {
     response_page(403, 'Request expired', 'This form could not be verified. Return to the page and try again.');
 }
 
+if ($method === 'POST' && in_array($route, ['/shop/cart/add', '/shop/cart/update', '/shop/cart/remove'], true)) {
+    try {
+        $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$productId) {
+            throw new InvalidArgumentException('Choose a valid product.');
+        }
+        if ($route === '/shop/cart/add') {
+            shop_cart_add((int) $productId, $_POST['quantity'] ?? null);
+            set_notice('success', 'Item added to your cart. Inventory has not been reserved or changed.');
+            redirect('/shop/cart');
+        }
+        if ($route === '/shop/cart/update') {
+            shop_cart_set_quantity((int) $productId, $_POST['quantity'] ?? null);
+            set_notice('success', 'Cart quantity updated. Inventory has not been reserved or changed.');
+            redirect('/shop/cart');
+        }
+        shop_cart_remove((int) $productId);
+        set_notice('success', 'Item removed from your cart.');
+        redirect('/shop/cart');
+    } catch (InvalidArgumentException|DomainException $error) {
+        set_notice('error', $error->getMessage());
+    } catch (PDOException $error) {
+        error_log('RCS shop cart database error: ' . $error->getMessage());
+        set_notice('error', 'Your cart could not be updated. Please try again.');
+    }
+    redirect($route === '/shop/cart/add' ? '/shop/products' : '/shop/cart');
+}
+
+if ($route === '/shop/checkout' && $method === 'POST') {
+    set_notice('error', 'Online checkout is not available yet. Your cart is saved and stock has not been changed.');
+    redirect('/shop/checkout');
+}
+
 if ($route === '/login' && $method === 'POST') {
     $identifier = trim((string) ($_POST['username'] ?? ''));
     $password = (string) ($_POST['password'] ?? '');
@@ -131,8 +170,8 @@ if ($route === '/login' && $method === 'POST') {
     if ($user === null) {
         login_redirect_error('The email/username or password is incorrect, or the account is inactive.');
     }
-    if (!in_array($user['role'], ['owner', 'staff'], true)) {
-        login_redirect_error('Customer account access is not available yet.');
+    if (!in_array($user['role'], ['owner', 'staff', 'customer'], true)) {
+        login_redirect_error('This account type cannot sign in here.');
     }
 
     session_regenerate_id(true);
@@ -140,7 +179,37 @@ if ($route === '/login' && $method === 'POST') {
     $_SESSION['_created'] = time();
     $_SESSION['_last_activity'] = time();
     $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
-    redirect($user['role'] === 'owner' ? '/owner/dashboard' : '/staff/dashboard');
+    redirect(user_home_path($user));
+}
+
+if ($route === '/signup' && $method === 'POST') {
+    $user = current_user();
+    if ($user !== null) {
+        redirect(user_home_path($user));
+    }
+
+    try {
+        register_customer_account(
+            (string) ($_POST['full_name'] ?? ''),
+            (string) ($_POST['username'] ?? ''),
+            (string) ($_POST['email'] ?? ''),
+            (string) ($_POST['password'] ?? ''),
+            (string) ($_POST['password_confirmation'] ?? '')
+        );
+        $_SESSION['_flash_login_success'] = 'Your customer account has been created. Sign in to continue.';
+        redirect('/login');
+    } catch (InvalidArgumentException $error) {
+        $_SESSION['_flash_signup_error'] = $error->getMessage();
+        redirect('/signup');
+    } catch (PDOException $error) {
+        if ($error->getCode() === '23000') {
+            $_SESSION['_flash_signup_error'] = 'That username or email is already registered.';
+        } else {
+            error_log('RCS customer signup database error: ' . $error->getMessage());
+            $_SESSION['_flash_signup_error'] = 'Sign up is temporarily unavailable. Please try again.';
+        }
+        redirect('/signup');
+    }
 }
 
 if ($route === '/logout' && $method === 'POST') {
@@ -165,7 +234,7 @@ $ownerScreens = [
     'owner_adjust_stock', 'owner_low_stock', 'owner_stock_counts', 'owner_categories',
     'owner_product_form', 'owner_stock_history', 'owner_sales_history',
 ];
-$staffScreens = ['assistant_dashboard', 'assistant_pos_register', 'assistant_online_orders', 'assistant_customers', 'assistant_sales_history', 'assistant_sale_receipt'];
+$staffScreens = ['assistant_dashboard', 'assistant_pos_register', 'assistant_online_orders', 'assistant_customers', 'assistant_sales_history', 'assistant_sale_receipt', 'staff_products', 'staff_product_form'];
 if (str_starts_with($route, '/owner/') || in_array($screen, $ownerScreens, true)) {
     require_role(['owner']);
 } elseif (str_starts_with($route, '/staff/') || in_array($screen, $staffScreens, true)) {
@@ -205,7 +274,7 @@ if ($method === 'POST' && str_starts_with($route, '/owner/')) {
 
         if ($route === '/owner/products/archive' || $route === '/owner/products/restore') {
             $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-            if (!$productId) throw new InvalidArgumentException('Choose a valid product.');
+            if (!$productId) throw new InvalidArgumentException('Choose an existing product by its exact name, SKU, or catalog suggestion.');
             catalog_set_product_archived((int) $productId, $route === '/owner/products/archive');
             set_notice('success', $route === '/owner/products/archive' ? 'Product archived. Its history remains intact.' : 'Product restored.');
             redirect($route === '/owner/products/archive' ? '/owner/products?archived=1' : '/owner/products');
@@ -218,16 +287,52 @@ if ($method === 'POST' && str_starts_with($route, '/owner/')) {
             default => null,
         };
         if ($movementType !== null) {
-            $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($route === '/owner/stock-in' && array_key_exists('product_picker', $_POST)) {
+                if (!is_string($_POST['product_picker'])) {
+                    throw new InvalidArgumentException('Choose a product from the catalog suggestions.');
+                }
+                $productId = catalog_stock_product_picker_id($_POST['product_picker']);
+            } else {
+                $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            }
             if (!$productId) throw new InvalidArgumentException('Choose a valid product.');
             $quantity = $_POST[$movementType === 'adjustment' ? 'actual_count' : 'quantity'] ?? null;
+            if (!is_string($quantity) && !is_int($quantity)) {
+                throw new InvalidArgumentException('Enter a whole-number quantity.');
+            }
+            $reference = $_POST['reference'] ?? '';
+            $supplier = $_POST['supplier'] ?? '';
+            $reason = $_POST['reason'] ?? '';
+            $notes = $_POST['notes'] ?? '';
+            foreach ([$reference, $supplier, $reason, $notes] as $value) {
+                if (!is_string($value)) {
+                    throw new InvalidArgumentException('Enter text values for the stock movement details.');
+                }
+            }
+            $reference = trim($reference);
+            $generatedReference = false;
+            if ($movementType === 'stock_in' && $reference === '') {
+                $reference = 'STK-' . date('Ymd-His') . '-' . strtoupper(bin2hex(random_bytes(3)));
+                $generatedReference = true;
+            }
             $result = inventory_move((int) $productId, $movementType, $quantity, (int) current_user()['id'], [
-                'reference' => $_POST['reference'] ?? '',
-                'supplier' => $_POST['supplier'] ?? '',
-                'reason' => $_POST['reason'] ?? '',
-                'notes' => $_POST['notes'] ?? '',
+                'reference' => $reference,
+                'supplier' => $supplier,
+                'reason' => $reason,
+                'notes' => $notes,
             ]);
-            set_notice('success', sprintf('Stock updated from %s to %s.', number_format($result['before']), number_format($result['after'])));
+            if ($movementType === 'stock_in') {
+                $referenceLabel = $generatedReference ? 'Generated reference: ' : 'Receipt/PO reference: ';
+                set_notice('success', sprintf(
+                    'Stock in recorded. Quantity changed from %s to %s. %s%s.',
+                    number_format($result['before']),
+                    number_format($result['after']),
+                    $referenceLabel,
+                    $reference
+                ));
+            } else {
+                set_notice('success', sprintf('Stock updated from %s to %s.', number_format($result['before']), number_format($result['after'])));
+            }
             redirect('/owner/inventory');
         }
         response_page(404, 'Unknown action', 'That Owner action is not available.');
@@ -288,16 +393,87 @@ if ($method === 'POST' && $route === '/staff/checkout') {
     }
 }
 
+if ($method === 'POST' && $route === '/staff/products/save') {
+    try {
+        catalog_save_staff_product($_POST);
+        set_notice('success', 'Product listing saved. Stock and cost details were not changed.');
+        redirect('/staff/products');
+    } catch (InvalidArgumentException|DomainException $error) {
+        set_notice('error', $error->getMessage());
+    } catch (PDOException $error) {
+        error_log('RCS staff product save database error: ' . $error->getMessage());
+        set_notice('error', $error->getCode() === '23000'
+            ? 'A product with that SKU or barcode already exists.'
+            : 'The product listing could not be saved. Check the database and try again.');
+    }
+    $productId = filter_var($_POST['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+    redirect($productId > 0 ? '/staff/products/edit?id=' . $productId : '/staff/products/new');
+}
+
 if ($method === 'POST') {
     response_page(501, 'Preview only', 'This screen is not connected to a data operation in Stage 2.');
 }
 
 $user = current_user();
-if ($screen === 'login_login' && $user !== null && in_array($user['role'] ?? '', ['owner', 'staff'], true)) {
-    redirect(($user['role'] ?? '') === 'owner' ? '/owner/dashboard' : '/staff/dashboard');
+if (in_array($screen, ['login_login', 'customer_signup'], true) && $user !== null) {
+    redirect(user_home_path($user));
 }
 
 $viewData = [];
+if (in_array($screen, ['product_catalog_shop_products', 'product_details_shop_product', 'shopping_cart_shop_cart'], true)) {
+    try {
+        if ($screen === 'product_catalog_shop_products') {
+            $rawSearch = $_GET['q'] ?? '';
+            $rawCategory = $_GET['category'] ?? '';
+            $rawSort = $_GET['sort'] ?? '';
+            $viewData['search'] = is_string($rawSearch) ? mb_substr(trim($rawSearch), 0, 120) : '';
+            $viewData['category_slug'] = is_string($rawCategory) ? mb_substr(trim($rawCategory), 0, 100) : '';
+            $viewData['in_stock'] = ($_GET['in_stock'] ?? '') === '1';
+            $viewData['sort'] = is_string($rawSort) && in_array($rawSort, ['price_asc', 'price_desc', 'newest'], true)
+                ? $rawSort
+                : 'name';
+            $viewData['categories'] = catalog_shop_categories();
+            $viewData['products'] = catalog_shop_products(
+                $viewData['search'],
+                $viewData['category_slug'],
+                $viewData['in_stock'],
+                $viewData['sort']
+            );
+        } elseif ($screen === 'product_details_shop_product') {
+            $productId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $viewData['product'] = $productId ? catalog_shop_product((int) $productId) : null;
+            if ($viewData['product'] === null) {
+                response_page(404, 'Product not found', 'This product is no longer available in the shop catalog.');
+            }
+        } else {
+            $viewData['cart'] = shop_cart_contents();
+        }
+    } catch (PDOException $error) {
+        error_log('RCS shop catalog read error: ' . $error->getMessage());
+        response_page(500, 'Shop data unavailable', 'The shop catalog could not be loaded. Check the database connection and try again.');
+    }
+}
+if (in_array($screen, ['staff_products', 'staff_product_form'], true)) {
+    try {
+        if ($screen === 'staff_products') {
+            $rawSearch = $_GET['q'] ?? '';
+            $viewData['search'] = is_string($rawSearch) ? mb_substr(trim($rawSearch), 0, 120) : '';
+            $viewData['products'] = catalog_shop_products($viewData['search']);
+        } else {
+            $editId = $route === '/staff/products/edit'
+                ? (filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0)
+                : 0;
+            $viewData['product'] = $editId > 0 ? catalog_product($editId) : null;
+            if ($editId > 0 && ($viewData['product'] === null || (bool) $viewData['product']['is_archived'])) {
+                response_page(404, 'Product not found', 'The requested active product does not exist.');
+            }
+            $viewData['categories'] = catalog_categories('', false);
+        }
+    } catch (PDOException $error) {
+        error_log('RCS staff product read error: ' . $error->getMessage());
+        response_page(500, 'Product data unavailable', 'Product data could not be loaded. Check the database connection and try again.');
+    }
+}
 if ($screen === 'assistant_pos_register') {
     $viewData['search'] = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 120);
     $viewData['category_id'] = filter_var($_GET['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) ?: 0;
@@ -380,6 +556,7 @@ if (in_array($screen, ['owner_inventory_dashboard', 'owner_products', 'owner_cat
 $pageTitle = 'Rolando Construction Supply';
 $bodyClass = 'bg-background text-on-surface font-body min-h-[1024px] flex flex-col';
 $lowStockCount = (int) ($viewData['low_stock_count'] ?? 0);
+$shopCartCount = shop_cart_count();
 ob_start();
     require __DIR__ . '/pages/' . $pageFiles[$screen] . '.php';
 $pageMarkup = ob_get_clean();
@@ -388,6 +565,7 @@ foreach ([
     '<!-- RCS:OWNER_SIDEBAR -->' => __DIR__ . '/partials/owner-sidebar.php',
     '<!-- RCS:STAFF_SIDEBAR -->' => __DIR__ . '/partials/staff-sidebar.php',
     '<!-- RCS:SHOP_HEADER -->' => __DIR__ . '/partials/shop-header.php',
+    '<!-- RCS:SHOP_FOOTER -->' => __DIR__ . '/partials/shop-footer.php',
     '<!-- RCS:AUTH_TOPBAR -->' => __DIR__ . '/partials/auth-topbar.php',
     '<!-- RCS:AUTH_FOOTER -->' => __DIR__ . '/partials/auth-footer.php',
     '<!-- RCS:SALES_HISTORY -->' => __DIR__ . '/partials/sales_history_content.php',
@@ -403,17 +581,31 @@ $categoryForForm = $viewData['category'] ?? null;
 $productForForm = $viewData['product'] ?? null;
 $productSelected = $viewData['selected_product'] ?? null;
 $categoryFilterOptions = '<option value="">All Categories</option>';
-foreach ($viewData['categories'] ?? [] as $filterCategory) {
-    $selected = (int) ($viewData['category_id'] ?? 0) === (int) $filterCategory['id'] ? ' selected' : '';
-    $inactive = !(bool) $filterCategory['is_active'] ? ' (Inactive)' : '';
-    $categoryFilterOptions .= '<option value="' . (int) $filterCategory['id'] . '"' . $selected . '>' . h($filterCategory['name'] . $inactive) . '</option>';
+if (in_array($screen, ['owner_inventory_dashboard', 'owner_products'], true)) {
+    foreach ($viewData['categories'] ?? [] as $filterCategory) {
+        $selected = (int) ($viewData['category_id'] ?? 0) === (int) $filterCategory['id'] ? ' selected' : '';
+        $inactive = !(bool) $filterCategory['is_active'] ? ' (Inactive)' : '';
+        $categoryFilterOptions .= '<option value="' . (int) $filterCategory['id'] . '"' . $selected . '>' . h($filterCategory['name'] . $inactive) . '</option>';
+    }
 }
-$productOptions = render_product_options($viewData['products'] ?? [], (int) ($productSelected['id'] ?? 0));
-$emptyProductWarning = empty($viewData['products'])
+$stockFormScreens = ['owner_stock_in', 'owner_stock_out', 'owner_adjust_stock'];
+$productOptions = in_array($screen, ['owner_stock_out', 'owner_adjust_stock'], true)
+    ? render_product_options($viewData['products'] ?? [], (int) ($productSelected['id'] ?? 0))
+    : '';
+$emptyProductWarning = in_array($screen, $stockFormScreens, true) && empty($viewData['products'])
     ? '<p class="font-body text-body-md text-on-accent-container">No active products are available. Add a product before recording stock.</p>'
     : '';
+$stockInProductOptions = $screen === 'owner_stock_in'
+    ? render_stock_in_product_options($viewData['products'] ?? [])
+    : '';
+$stockInProductValue = $screen === 'owner_stock_in' && $productSelected !== null
+    ? h($productSelected['name'] . ' [SKU: ' . $productSelected['sku'] . ']')
+    : '';
+$stockInCurrentLevel = $productSelected === null
+    ? 'Choose a product above to view its current stock.'
+    : 'Current stock: ' . number_format((int) $productSelected['quantity']) . ' ' . h($productSelected['unit']);
 $archiveActions = '';
-if ($productForForm !== null) {
+if ($screen === 'owner_product_form' && $productForForm !== null) {
     $restore = (bool) $productForForm['is_archived'];
     $archiveActions = '<form action="/owner/products/' . ($restore ? 'restore' : 'archive') . '" method="post" data-backend-form>'
         . '<input type="hidden" name="product_id" value="' . (int) $productForForm['id'] . '">'
@@ -422,19 +614,28 @@ if ($productForForm !== null) {
 }
 
 $pageReplacements = [
-    '<!-- RCS:INVENTORY_ROWS -->' => render_inventory_rows($viewData['products'] ?? [], (bool) ($viewData['archived'] ?? false)),
-    '<!-- RCS:LOW_STOCK_ROWS -->' => render_low_stock_rows($viewData['products'] ?? []),
-    '<!-- RCS:CATEGORY_ROWS -->' => render_category_rows($viewData['categories'] ?? []),
-    '<!-- RCS:HISTORY_ROWS -->' => render_history_rows($viewData['history'] ?? []),
-    '<!-- RCS:CATEGORY_OPTIONS -->' => render_category_options($viewData['categories'] ?? [], (int) ($productForForm['category_id'] ?? 0)),
+    '<!-- RCS:INVENTORY_ROWS -->' => in_array($screen, ['owner_inventory_dashboard', 'owner_products'], true)
+        ? render_inventory_rows($viewData['products'] ?? [], (bool) ($viewData['archived'] ?? false))
+        : '',
+    '<!-- RCS:LOW_STOCK_ROWS -->' => $screen === 'owner_low_stock' ? render_low_stock_rows($viewData['products'] ?? []) : '',
+    '<!-- RCS:CATEGORY_ROWS -->' => $screen === 'owner_categories' ? render_category_rows($viewData['categories'] ?? []) : '',
+    '<!-- RCS:HISTORY_ROWS -->' => $screen === 'owner_stock_history' ? render_history_rows($viewData['history'] ?? []) : '',
+    '<!-- RCS:CATEGORY_OPTIONS -->' => $screen === 'owner_product_form'
+        ? render_category_options($viewData['categories'] ?? [], (int) ($productForForm['category_id'] ?? 0))
+        : '',
     '<!-- RCS:PRODUCT_OPTIONS -->' => $productOptions,
+    '<!-- RCS:STOCK_IN_PRODUCT_OPTIONS -->' => $stockInProductOptions,
+    '<!-- RCS:STOCK_IN_PRODUCT_VALUE -->' => $stockInProductValue,
+    '<!-- RCS:STOCK_IN_CURRENT_LEVEL -->' => $stockInCurrentLevel,
     '<!-- RCS:EMPTY_PRODUCT_WARNING -->' => $emptyProductWarning,
     '<!-- RCS:INVENTORY_CATEGORY_OPTIONS -->' => $categoryFilterOptions,
     '<!-- RCS:STOCK_TOTAL -->' => (string) ($viewData['summary']['total'] ?? 0),
     '<!-- RCS:STOCK_HEALTHY -->' => (string) ($viewData['summary']['healthy'] ?? 0),
     '<!-- RCS:STOCK_LOW -->' => (string) ($viewData['summary']['low'] ?? 0),
     '<!-- RCS:STOCK_OUT -->' => (string) ($viewData['summary']['out_of_stock'] ?? 0),
-    '<!-- RCS:STOCK_CATEGORY_TOTAL -->' => (string) count(array_filter($viewData['categories'] ?? [], static fn(array $category): bool => (bool) $category['is_active'])),
+    '<!-- RCS:STOCK_CATEGORY_TOTAL -->' => (string) (in_array($screen, ['owner_inventory_dashboard', 'owner_products', 'owner_categories'], true)
+        ? count(array_filter($viewData['categories'] ?? [], static fn(array $category): bool => (bool) $category['is_active']))
+        : 0),
     '<!-- RCS:INVENTORY_RESULT_COUNT -->' => (string) count($viewData['products'] ?? []),
     '<!-- RCS:INVENTORY_FILTER_TOTAL -->' => (string) ($viewData['product_count'] ?? 0),
     '<!-- RCS:INVENTORY_PAGE_TITLE -->' => !empty($viewData['archived']) ? 'Archived Products' : ($route === '/owner/products' ? 'Products' : 'Inventory Dashboard'),
@@ -464,10 +665,12 @@ $pageReplacements = [
     '<!-- RCS:PRODUCT_ARCHIVE_ACTION -->' => $archiveActions,
     '<!-- RCS:SELECTED_CURRENT_STOCK -->' => $productSelected === null ? '—' : number_format((int) $productSelected['quantity']) . ' ' . h($productSelected['unit']),
     '<!-- RCS:POS_SEARCH -->' => h($viewData['search'] ?? ''),
-    '<!-- RCS:POS_CATEGORY_OPTIONS -->' => '<option value="0">All Items</option>' . implode('', array_map(
+    '<!-- RCS:POS_CATEGORY_OPTIONS -->' => $screen === 'assistant_pos_register'
+        ? '<option value="0">All Items</option>' . implode('', array_map(
         static fn(array $category): string => '<option value="' . (int) $category['id'] . '"' . ((int) ($viewData['category_id'] ?? 0) === (int) $category['id'] ? ' selected' : '') . '>' . h($category['name']) . '</option>',
         $viewData['categories'] ?? []
-    )),
+    ))
+        : '',
     '<!-- RCS:POS_PRODUCT_TILES -->' => $screen === 'assistant_pos_register'
         ? sales_render_product_tiles($viewData['products'] ?? [])
         : '',
@@ -491,11 +694,20 @@ if ($screen === 'login_login') {
     $errorMessage = take_flash('login_error');
     $errorMarkup = $errorMessage === null ? '' : '<div class="auth-feedback auth-feedback--error" role="alert">' . h($errorMessage) . '</div>';
     $pageMarkup = str_replace('<!-- RCS:LOGIN_ERROR -->', $errorMarkup, $pageMarkup);
+    $successMessage = take_flash('login_success');
+    $successMarkup = $successMessage === null ? '' : '<div class="auth-feedback backend-notice--success" role="status">' . h($successMessage) . '</div>';
+    $pageMarkup = str_replace('<!-- RCS:LOGIN_SUCCESS -->', $successMarkup, $pageMarkup);
     $csrfMarkup = '<input type="hidden" name="csrf_token" value="' . h(csrf_token()) . '">';
     $pageMarkup = str_replace('<!-- RCS:LOGIN_CSRF -->', $csrfMarkup, $pageMarkup);
+} elseif ($screen === 'customer_signup') {
+    $errorMessage = take_flash('signup_error');
+    $errorMarkup = $errorMessage === null ? '' : '<div class="auth-feedback auth-feedback--error" role="alert">' . h($errorMessage) . '</div>';
+    $pageMarkup = str_replace('<!-- RCS:SIGNUP_ERROR -->', $errorMarkup, $pageMarkup);
+    $csrfMarkup = '<input type="hidden" name="csrf_token" value="' . h(csrf_token()) . '">';
+    $pageMarkup = str_replace('<!-- RCS:SIGNUP_CSRF -->', $csrfMarkup, $pageMarkup);
 }
 
-// Add CSRF fields to the visual-only preview forms too; the server rejects unverified POSTs.
+// Add CSRF fields to POST forms unless the page manages its own auth token.
 $pageMarkup = preg_replace_callback(
     '~<form\b(?![^>]*\bdata-auth-form\b)([^>]*)>~i',
     static fn(array $matches): string => '<form' . $matches[1] . '><input type="hidden" name="csrf_token" value="' . h(csrf_token()) . '">',
@@ -514,6 +726,9 @@ $backendScreens = [
     'owner_inventory_dashboard', 'owner_products', 'owner_stock_in', 'owner_stock_out', 'owner_adjust_stock',
     'owner_low_stock', 'owner_categories', 'owner_product_form', 'owner_stock_history',
     'owner_sales_history', 'assistant_pos_register', 'assistant_sales_history', 'assistant_sale_receipt',
+    'staff_products', 'staff_product_form', 'shop_homepage_shop', 'product_catalog_shop_products',
+    'product_details_shop_product', 'shopping_cart_shop_cart', 'checkout_shop_checkout',
+    'order_tracking_shop_track', 'order_history_shop_orders',
 ];
 ?><!doctype html>
 <html lang="en">
@@ -528,7 +743,7 @@ $backendScreens = [
 </head>
 <body class="<?= h($bodyClass) ?>">
 <?= $pageMarkup ?>
-<?php if (!in_array($screen, ['login_login', 'forgot_password_forgot_password', 'reset_password_reset_password', ...$backendScreens], true)): ?>
+<?php if (!in_array($screen, ['login_login', 'customer_signup', 'forgot_password_forgot_password', 'reset_password_reset_password', ...$backendScreens], true)): ?>
 <div class="preview-data-flag" role="note">Sample data · UI preview</div>
 <?php endif; ?>
 <script src="<?= h($basePath) ?>/assets/js/app.js" defer></script>

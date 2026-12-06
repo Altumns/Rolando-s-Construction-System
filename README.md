@@ -1,14 +1,16 @@
 # Rolando Construction Supply System
 
-RCS is a PHP web application for the Rolando Construction Supply store. The current implementation supports Owner and Staff accounts, product and inventory management, and a cash-only point of sale. The customer-facing shop pages are previews; online checkout is not connected.
+RCS is a PHP web application for the Rolando Construction Supply store. The current implementation supports Owner, Staff, and customer account registration/sign-in, product and inventory management, and a cash-only point of sale. The customer shop has a live product catalog and session-based cart; online checkout is not enabled.
 
 ## Current features
 
-- Owner and Staff login, role-based access, session controls, and CSRF protection.
+- Owner, Staff, and customer login, customer self-registration, role-based access, session controls, and CSRF protection.
 - Product categories, product details, archive/restore, stock levels, stock adjustments, and inventory history.
+- Live customer catalog search, category/availability filters, product details, and a session-based cart with stock revalidation.
+- Staff product listing management without access to cost prices or inventory controls.
 - Staff POS checkout with cash tender, VAT calculation, printable receipts, and sales history.
 - Owner-only sale voiding with stock restoration and audit history.
-- Shop, password-recovery, and reset-password pages remain previews where noted in the UI.
+- Online checkout, order history, delivery tracking, password recovery, and reset-password remain unavailable where noted in the UI.
 
 ## Technology
 
@@ -54,6 +56,8 @@ Then open [http://127.0.0.1:8000/login](http://127.0.0.1:8000/login).
 
 ## Create accounts
 
+Customers can create their own account from the **Create a Customer Account** link on the sign-in page. They can then sign in with their username or email and password. Customers may browse the live catalog and maintain a session-based cart; checkout, order history, and tracking are not enabled yet.
+
 Create the first Owner from PowerShell in the project directory:
 
 ```powershell
@@ -76,6 +80,7 @@ Start the local MySQL/MariaDB service first. These integration suites use unique
 php tests\run_auth_tests.php
 php tests\run_stage3_tests.php
 php tests\run_stage4_tests.php
+php tests\run_shop_tests.php
 ```
 
 The Stage 4 runner also launches its configured Playwright scenario and saves POS, receipt, and sales-history screenshots under `outputs/stage4/screenshots/`.
@@ -92,7 +97,7 @@ Set `RCS_TEST_BASE_URL` if the local app uses a different URL. `npm test` runs a
 
 ## Current limitations
 
-- The shop has no online checkout, customer account system, payment gateway, or order fulfillment backend.
+- Cart activity does not reserve or deduct stock. Online checkout, order creation, order history, and tracking are not enabled; checkout will use offline payment only when implemented.
 - Password recovery pages are previews; email recovery and password reset are not implemented.
 - POS accepts cash only. Receipts include the prototype notice and are not BIR-compliant.
 - Staff/user administration, supplier purchasing, delivery workflows, and advanced reporting are not implemented.

@@ -6,6 +6,15 @@ function current_user(): ?array
     return isset($_SESSION['user']) && is_array($_SESSION['user']) ? $_SESSION['user'] : null;
 }
 
+function user_home_path(array $user): string
+{
+    return match ($user['role'] ?? '') {
+        'owner' => '/owner/dashboard',
+        'staff' => '/staff/dashboard',
+        default => '/shop',
+    };
+}
+
 function require_role(array $allowedRoles): void
 {
     $user = current_user();
@@ -15,9 +24,47 @@ function require_role(array $allowedRoles): void
     }
     if (!in_array($user['role'] ?? '', $allowedRoles, true)) {
         $_SESSION['_flash_login_error'] = 'Your account does not have permission to open that page.';
-        $home = ($user['role'] ?? '') === 'owner' ? '/owner/dashboard' : '/staff/dashboard';
-        redirect($home);
+        redirect(user_home_path($user));
     }
+}
+
+function register_customer_account(
+    string $fullName,
+    string $username,
+    string $email,
+    string $password,
+    string $passwordConfirmation
+): void {
+    $fullName = trim($fullName);
+    $username = trim($username);
+    $email = strtolower(trim($email));
+
+    if ($fullName === '' || mb_strlen($fullName) > 120) {
+        throw new InvalidArgumentException('Enter your full name (up to 120 characters).');
+    }
+    if (!preg_match('/\A[a-zA-Z0-9._-]{3,50}\z/', $username)) {
+        throw new InvalidArgumentException('Username must be 3–50 characters using letters, numbers, dot, underscore, or hyphen.');
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
+        throw new InvalidArgumentException('Enter a valid email address.');
+    }
+    if (strlen($password) < 8 || strlen($password) > 72) {
+        throw new InvalidArgumentException('Password must be between 8 and 72 characters.');
+    }
+    if (!hash_equals($password, $passwordConfirmation)) {
+        throw new InvalidArgumentException('The passwords did not match.');
+    }
+
+    $statement = db()->prepare(
+        "INSERT INTO users (username, email, full_name, password_hash, role)
+         VALUES (:username, :email, :full_name, :password_hash, 'customer')"
+    );
+    $statement->execute([
+        'username' => $username,
+        'email' => $email,
+        'full_name' => $fullName,
+        'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+    ]);
 }
 
 function authenticate(string $identifier, string $password): ?array

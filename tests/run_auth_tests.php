@@ -21,8 +21,10 @@ fclose($portSocket);
 $suffix = bin2hex(random_bytes(5));
 $ownerUsername = 'test_owner_' . $suffix;
 $staffUsername = 'test_staff_' . $suffix;
+$customerUsername = 'test_customer_' . $suffix;
 $cookieOwner = tempnam(sys_get_temp_dir(), 'rcs-owner-cookie-');
 $cookieStaff = tempnam(sys_get_temp_dir(), 'rcs-staff-cookie-');
+$cookieCustomer = tempnam(sys_get_temp_dir(), 'rcs-customer-cookie-');
 $serverLog = tempnam(sys_get_temp_dir(), 'rcs-stage2-server-');
 $server = null;
 $userIds = [];
@@ -171,6 +173,57 @@ try {
     check($response['status'] === 303 && location_path($response['location']) === '/login', 'direct owner route requires authentication');
 
     $login = request('/login', $cookieStaff);
+    check(str_contains($login['body'], 'Create a Customer Account') && str_contains($login['body'], 'href="/signup"'), 'login page links to customer registration');
+    $signup = request('/signup', $cookieCustomer);
+    check($signup['status'] === 200 && str_contains($signup['body'], 'name="password_confirmation"') && !str_contains($signup['body'], 'Sample data · UI preview'), 'customer signup page renders a live registration form');
+    $csrfSignupRejected = request('/signup', $cookieCustomer, 'POST', [
+        'csrf_token' => 'invalid-token',
+        'full_name' => 'Temporary Customer',
+        'username' => $customerUsername,
+        'email' => $customerUsername . '@example.test',
+        'password' => 'CustomerTestPassword!2026',
+        'password_confirmation' => 'CustomerTestPassword!2026',
+    ]);
+    check($csrfSignupRejected['status'] === 403, 'customer signup rejects a missing or invalid CSRF token');
+    $passwordMismatch = request('/signup', $cookieCustomer, 'POST', [
+        'csrf_token' => token_from($signup['body']),
+        'full_name' => 'Temporary Customer',
+        'username' => $customerUsername,
+        'email' => $customerUsername . '@example.test',
+        'password' => 'CustomerTestPassword!2026',
+        'password_confirmation' => 'different-password',
+    ]);
+    check($passwordMismatch['status'] === 303 && location_path($passwordMismatch['location']) === '/signup', 'customer signup rejects mismatched passwords');
+    $signup = request('/signup', $cookieCustomer);
+    $registered = request('/signup', $cookieCustomer, 'POST', [
+        'csrf_token' => token_from($signup['body']),
+        'full_name' => 'Temporary Customer',
+        'username' => $customerUsername,
+        'email' => $customerUsername . '@example.test',
+        'password' => 'CustomerTestPassword!2026',
+        'password_confirmation' => 'CustomerTestPassword!2026',
+    ]);
+    check($registered['status'] === 303 && location_path($registered['location']) === '/login', 'valid signup creates a customer account and returns to sign in');
+    $customerQuery = $pdo->prepare('SELECT id, role, password_hash FROM users WHERE username = :username');
+    $customerQuery->execute(['username' => $customerUsername]);
+    $customerRecord = $customerQuery->fetch();
+    check($customerRecord && $customerRecord['role'] === 'customer' && password_verify('CustomerTestPassword!2026', $customerRecord['password_hash']), 'signup stores a customer role and a password hash');
+    if ($customerRecord) {
+        $userIds[] = (int) $customerRecord['id'];
+    }
+    check(str_contains(request('/login', $cookieCustomer)['body'], 'Your customer account has been created'), 'successful signup confirms account creation');
+    $duplicateSignupPage = request('/signup', $cookieCustomer);
+    $duplicate = request('/signup', $cookieCustomer, 'POST', [
+        'csrf_token' => token_from($duplicateSignupPage['body']),
+        'full_name' => 'Duplicate Customer',
+        'username' => $customerUsername,
+        'email' => 'another-' . $customerUsername . '@example.test',
+        'password' => 'CustomerTestPassword!2026',
+        'password_confirmation' => 'CustomerTestPassword!2026',
+    ]);
+    check($duplicate['status'] === 303 && location_path($duplicate['location']) === '/signup', 'signup rejects duplicate usernames');
+    check(str_contains(request('/signup', $cookieCustomer)['body'], 'already registered'), 'duplicate signup displays a clear error');
+
     $staffToken = token_from($login['body']);
     $csrfLoginRejected = request('/login', $cookieStaff, 'POST', [
         'csrf_token' => 'invalid-token',
@@ -221,6 +274,22 @@ try {
     check(request('/owner/dashboard', $cookieOwner)['status'] === 200, 'owner can access owner routes');
     check(request('/staff/dashboard', $cookieOwner)['status'] === 200, 'owner can access staff routes');
 
+    $customerLoginPage = request('/login', $cookieCustomer);
+    $oldCustomerSessionId = session_id_from_jar($cookieCustomer);
+    $customerSignedIn = request('/login', $cookieCustomer, 'POST', [
+        'csrf_token' => token_from($customerLoginPage['body']),
+        'username' => $customerUsername,
+        'password' => 'CustomerTestPassword!2026',
+    ]);
+    check($customerSignedIn['status'] === 303 && location_path($customerSignedIn['location']) === '/shop', 'customer can sign in and is sent to the shop');
+    check(session_id_from_jar($cookieCustomer) !== $oldCustomerSessionId, 'customer session ID is regenerated after login');
+    check(request('/shop', $cookieCustomer)['status'] === 200, 'signed-in customer can open the shop');
+    check(str_contains(request('/shop', $cookieCustomer)['body'], 'Sign Out'), 'signed-in customer has a sign-out control');
+    $customerStaffAccess = request('/staff/dashboard', $cookieCustomer);
+    check($customerStaffAccess['status'] === 303 && location_path($customerStaffAccess['location']) === '/shop', 'customer cannot access staff routes');
+    $customerOwnerAccess = request('/owner/dashboard', $cookieCustomer);
+    check($customerOwnerAccess['status'] === 303 && location_path($customerOwnerAccess['location']) === '/shop', 'customer cannot access owner routes');
+
     $ownerPage = request('/owner/dashboard', $cookieOwner);
     $logout = request('/logout', $cookieOwner, 'POST', ['csrf_token' => token_from($ownerPage['body'])]);
     check($logout['status'] === 303, 'valid CSRF token permits logout');
@@ -270,7 +339,7 @@ try {
             $deleteProduct->execute([$id]);
         }
     }
-    foreach ([$cookieOwner, $cookieStaff, $serverLog] as $file) {
+    foreach ([$cookieOwner, $cookieStaff, $cookieCustomer, $serverLog] as $file) {
         if (is_string($file) && is_file($file)) {
             unlink($file);
         }

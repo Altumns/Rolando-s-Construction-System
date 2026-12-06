@@ -25,6 +25,17 @@ function render_product_options(array $products, int $selectedId = 0): string
     return $html;
 }
 
+function render_stock_in_product_options(array $products): string
+{
+    $html = '';
+    foreach ($products as $product) {
+        $label = $product['name'] . ' [SKU: ' . $product['sku'] . ']';
+        $stockLabel = number_format((int) $product['quantity']) . ' ' . $product['unit'] . ' currently in stock';
+        $html .= '<option value="' . h($label) . '" label="' . h($stockLabel) . '" data-quantity="' . (int) $product['quantity'] . '" data-unit="' . h($product['unit']) . '"></option>';
+    }
+    return $html;
+}
+
 function render_inventory_rows(array $products, bool $archived = false): string
 {
     if ($products === []) {

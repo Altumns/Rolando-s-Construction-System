@@ -45,18 +45,18 @@ echo <<<'PAGE'
       </div>
 
       <!-- Stock In Form -->
-      <form action="/owner/stock-in" method="post" data-backend-form class="bg-surface border border-border rounded-md p-6 flex flex-col gap-6">
+      <form action="/owner/stock-in" method="post" data-backend-form data-stock-in-form class="bg-surface border border-border rounded-md p-6 flex flex-col gap-6">
         <div class="flex flex-col gap-1 pb-4 border-b border-border">
           <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">1. Choose Item &amp; Quantity</h2>
-          <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Select the product you received and enter how many arrived.</p>
+          <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Search by product name or SKU, select an existing catalog item, then enter how many arrived.</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
           <label class="flex flex-col gap-1.5 md:col-span-2">
-            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Product</span>
-            <select name="product_id" required class="min-h-[44px] w-full px-3.5 py-2.5 bg-surface border border-border-strong rounded text-body-md text-on-surface focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
-              <!-- RCS:PRODUCT_OPTIONS -->
-            </select>
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Product name or SKU</span>
+            <input id="stock-in-product-picker" type="search" name="product_picker" list="stock-in-product-options" value="<!-- RCS:STOCK_IN_PRODUCT_VALUE -->" required autocomplete="off" placeholder="Start typing a product name or SKU" class="min-h-[44px] w-full px-3.5 py-2.5 bg-surface border border-border-strong rounded text-body-md text-on-surface focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
+            <datalist id="stock-in-product-options"><!-- RCS:STOCK_IN_PRODUCT_OPTIONS --></datalist>
+            <span class="font-body text-label-sm text-on-surface-muted">Choose a suggested catalog product. Add new products from Product Management before receiving stock.</span>
             <!-- RCS:EMPTY_PRODUCT_WARNING -->
           </label>
 
@@ -67,17 +67,12 @@ echo <<<'PAGE'
 
           <label class="flex flex-col gap-1.5">
             <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Supplier</span>
-            <select name="supplier" class="min-h-[44px] w-full px-3.5 py-2.5 bg-surface border border-border-strong rounded text-body-md text-on-surface focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
-              <option value="">Choose supplier (optional)</option>
-              <option selected>Republic Cement Corp.</option>
-              <option>Metro Masonry Supply</option>
-              <option>Apex Hardware Distributors</option>
-            </select>
+            <input type="text" name="supplier" maxlength="120" placeholder="Supplier or source (optional)" class="min-h-[44px] w-full px-3.5 py-2.5 bg-surface border border-border-strong rounded text-body-md text-on-surface focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
           </label>
 
           <label class="flex flex-col gap-1.5">
-            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Delivery Receipt / PO Number (Required)</span>
-            <input type="text" name="reference" required maxlength="100" placeholder="e.g. DR-2026-8841" class="min-h-[44px] w-full px-3.5 py-2.5 bg-surface border border-border-strong rounded font-mono text-mono-md text-on-surface focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
+            <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Delivery Receipt / PO Number (Optional)</span>
+            <input type="text" name="reference" maxlength="100" placeholder="Enter receipt number or leave blank for an internal reference" class="min-h-[44px] w-full px-3.5 py-2.5 bg-surface border border-border-strong rounded font-mono text-mono-md text-on-surface focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
           </label>
 
           <label class="flex flex-col gap-1.5">
@@ -92,7 +87,8 @@ echo <<<'PAGE'
             <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">calculate</span>
             <div>
               <p class="font-label text-label-md text-on-primary-container" data-design-text-token="label-md">Stock Level After Saving</p>
-              <p class="font-body text-body-md text-on-primary-container tabular-nums" data-design-text-token="body-md">Current stock: <!-- RCS:SELECTED_CURRENT_STOCK -->. The final count is calculated when saved.</p>
+              <p class="font-body text-body-md text-on-primary-container tabular-nums" data-design-text-token="body-md" data-stock-current><!-- RCS:STOCK_IN_CURRENT_LEVEL --></p>
+              <p class="font-body text-body-md text-on-primary-container tabular-nums" data-design-text-token="body-md" data-stock-projected>Enter a quantity to preview the new stock level.</p>
             </div>
           </div>
           <span class="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Stock In</span>

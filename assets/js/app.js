@@ -38,6 +38,42 @@
     });
   });
 
+  const stockInForm = document.querySelector('[data-stock-in-form]');
+  if (stockInForm) {
+    const productInput = stockInForm.querySelector('[name="product_picker"]');
+    const productOptions = document.getElementById('stock-in-product-options');
+    const quantityInput = stockInForm.querySelector('[name="quantity"]');
+    const currentText = stockInForm.querySelector('[data-stock-current]');
+    const projectedText = stockInForm.querySelector('[data-stock-projected]');
+    const formatCount = (value) => new Intl.NumberFormat('en-PH').format(value);
+    const updateStockPreview = () => {
+      const selected = Array.from(productOptions?.options || []).find((option) => option.value === productInput.value);
+      if (!selected) {
+        currentText.textContent = 'Choose a product from the catalog suggestions to view its current stock.';
+        projectedText.textContent = 'Enter a quantity to preview the new stock level.';
+        return;
+      }
+
+      const stock = Number(selected.dataset.quantity);
+      const unit = selected.dataset.unit;
+      currentText.textContent = `Current stock: ${formatCount(stock)} ${unit}`;
+      const rawQuantity = quantityInput.value.trim();
+      const received = Number(rawQuantity);
+      if (!/^\d+$/.test(rawQuantity) || received < 1) {
+        projectedText.textContent = 'Enter a positive whole-number quantity to preview the new stock level.';
+      } else if (stock + received > 2147483647) {
+        projectedText.textContent = 'This receipt would exceed the maximum supported stock quantity.';
+      } else {
+        projectedText.textContent = `Stock after saving: ${formatCount(stock + received)} ${unit}`;
+      }
+    };
+
+    productInput.addEventListener('input', updateStockPreview);
+    productInput.addEventListener('change', updateStockPreview);
+    quantityInput.addEventListener('input', updateStockPreview);
+    updateStockPreview();
+  }
+
   document.querySelectorAll('[data-quantity]').forEach((control) => {
     const input = control.querySelector('input');
     control.querySelectorAll('[data-step]').forEach((button) => button.addEventListener('click', () => {

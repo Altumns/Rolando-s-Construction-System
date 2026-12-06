@@ -5,6 +5,7 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/catalog.php';
+require_once __DIR__ . '/shop.php';
 require_once __DIR__ . '/inventory.php';
 require_once __DIR__ . '/sales.php';
 require_once __DIR__ . '/views.php';
