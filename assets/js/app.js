@@ -27,6 +27,37 @@
     select.addEventListener('change', () => select.form?.requestSubmit());
   });
 
+  const sidebarNavigation = document.querySelector('.rcs-sidebar-nav');
+  if (sidebarNavigation) {
+    const scrollKey = 'rcs-admin-sidebar-scroll';
+    const targetKey = `${scrollKey}-target`;
+    const restoreTarget = sessionStorage.getItem(targetKey);
+    const savedScrollTop = sessionStorage.getItem(scrollKey);
+
+    if (restoreTarget === window.location.pathname && savedScrollTop !== null) {
+      const scrollTop = Number(savedScrollTop);
+      if (Number.isFinite(scrollTop) && scrollTop >= 0) {
+        requestAnimationFrame(() => { sidebarNavigation.scrollTop = scrollTop; });
+      }
+    }
+    if (restoreTarget !== null) {
+      sessionStorage.removeItem(scrollKey);
+      sessionStorage.removeItem(targetKey);
+    }
+
+    sidebarNavigation.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest('a[href]');
+      if (!link || (link.target && link.target !== '_self')) return;
+
+      const destination = new URL(link.href, window.location.href);
+      if (destination.origin !== window.location.origin) return;
+
+      sessionStorage.setItem(scrollKey, String(sidebarNavigation.scrollTop));
+      sessionStorage.setItem(targetKey, destination.pathname);
+    });
+  }
+
   document.querySelectorAll('.shop-header').forEach((header) => {
     const menuToggle = header.querySelector('[data-shop-menu-toggle]');
     const menuIcon = menuToggle?.querySelector('.material-symbols-outlined');
