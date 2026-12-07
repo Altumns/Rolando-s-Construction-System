@@ -8,7 +8,7 @@ $selectedProductId = (int) ($viewData['selected_product_id'] ?? 0);
 ?>
 <!-- RCS:STAFF_SIDEBAR -->
 <div class="flex-1 flex flex-col min-w-0">
-  <header class="bg-surface border-b border-border px-8 py-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+  <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4" style="height: var(--rcs-header-height);">
     <div>
       <h1 class="font-headline text-headline-lg text-on-surface">Purchase Orders</h1>
       <p class="font-body text-body-md text-on-surface-muted mt-0.5">Order stock from suppliers and receive it into inventory</p>

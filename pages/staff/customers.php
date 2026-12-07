@@ -9,7 +9,7 @@ echo <<<'PAGE'
   <div class="flex-1 flex flex-col min-w-0">
 
     <!-- Staff Top Header -->
-    <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+    <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4" style="height: var(--rcs-header-height);">
       <div>
         <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Customers</h1>
         <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Look up regular shoppers and contractors for counter sales or delivery</p>

@@ -1,7 +1,7 @@
 <?php $sidebarUser = current_user() ?? []; ?>
 <aside class="rcs-sidebar-shell rcs-glass w-64 shrink-0 bg-surface border-r border-border flex flex-col">
     <div class="rcs-sidebar-main flex flex-col">
-      <div class="shrink-0 p-5 border-b border-border flex items-center gap-3">
+      <div class="shrink-0 p-5 border-b border-border flex items-center gap-3 rcs-header" style="height: var(--rcs-header-height);">
         <img src="/assets/images/rcs-logo-no-text.jpg" alt="Rolando Construction Supply" class="w-10 h-10 object-contain rounded border border-border bg-surface p-0.5">
         <div class="flex flex-col">
           <span class="font-headline text-title-md text-primary" data-design-text-token="title-md">RCS</span>
@@ -9,7 +9,7 @@
         </div>
       </div>
 
-      <nav aria-label="Staff Navigation" class="rcs-sidebar-nav p-4 flex flex-col gap-6">
+      <nav aria-label="Staff Navigation" class="rcs-sidebar-nav p-4 flex flex-col gap-6" id="staffSidebarNav">
         <div class="flex flex-col gap-1">
           <span class="px-3 font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">COUNTER</span>
           <a href="/staff/dashboard" class="rcs-nav-link flex items-center gap-3 min-h-[44px] px-3 py-2.5 rounded font-label text-label-lg whitespace-nowrap" <?= $currentPath === '/staff/dashboard' ? 'aria-current="page"' : '' ?>>
@@ -89,3 +89,17 @@
       </form>
     </div>
   </aside>
+<script>
+(function() {
+  const nav = document.getElementById('staffSidebarNav');
+  if (!nav) return;
+  const key = 'rcsStaffSidebarScroll';
+  nav.addEventListener('scroll', () => {
+    sessionStorage.setItem(key, nav.scrollTop);
+  });
+  const saved = sessionStorage.getItem(key);
+  if (saved !== null) {
+    nav.scrollTop = parseInt(saved, 10);
+  }
+})();
+</script>

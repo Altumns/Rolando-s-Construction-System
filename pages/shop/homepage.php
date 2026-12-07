@@ -1,138 +1,198 @@
 <?php
 $pageTitle = 'Rolando Construction Supply — Building Materials, Tools & Hardware';
-$bodyClass = 'bg-background text-on-surface font-body min-h-screen flex flex-col';
+$bodyClass = 'public-homepage-page min-h-screen flex flex-col';
+$storeSettings = portal_settings_get();
+$storeName = trim((string) ($storeSettings['store_name'] ?? '')) ?: 'Rolando Construction Supply';
+$storePhone = trim((string) ($storeSettings['store_phone'] ?? '')) ?: '(02) 8452-9100';
+$storePhoneHref = preg_replace('/[^0-9+]/', '', $storePhone) ?: '0284529100';
+$storeAddress = trim((string) ($storeSettings['store_address'] ?? '')) ?: '418 National Highway';
+$user = current_user();
 ?>
 <!-- RCS:SHOP_HEADER -->
 
-<main class="shop-homepage flex-1">
+<main id="top" class="flex-1">
   <!-- Hero Section -->
-  <section class="shop-homepage-hero-section">
-    <div class="shop-homepage-hero-grid">
-      <!-- Primary Brand Banner -->
-      <div class="shop-homepage-banner bg-primary text-on-primary rounded-lg p-8 sm:p-10 flex flex-col gap-6 shadow-card">
-        <div class="flex flex-col gap-4">
-          <div class="shop-homepage-badge inline-flex items-center gap-2 self-start px-3 py-1 rounded-full font-label text-label-sm">
-            <span class="material-symbols-outlined text-base" aria-hidden="true">verified</span>
-            <span>Live Product Catalog &amp; Customer Cart</span>
-          </div>
-          <h1 class="shop-homepage-title">
-            Dependable Construction Supplies for Every Build
-          </h1>
-          <p class="shop-homepage-description">
-            Browse current prices and stock for cement, hollow blocks, steel, tools, and hardware. Online checkout is not available yet.
-          </p>
-        </div>
-        <div class="shop-homepage-actions flex flex-wrap items-center gap-3">
-          <a href="/shop/products" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="shop-homepage-cta shop-homepage-cta--browse inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 font-label text-label-lg rounded-xl transition-colors">
-            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">storefront</span>
-            <span>Browse All Supplies</span>
-          </a>
-          <a href="/shop/track" class="shop-homepage-cta shop-homepage-cta--tracking inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 font-label text-label-lg rounded-xl transition-colors">
-            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">local_shipping</span>
-            <span>Order Tracking</span>
-          </a>
-        </div>
+  <section class="public-home-hero" aria-labelledby="shop-home-title" data-home-fade>
+    <div class="public-home-container public-home-hero-content">
+      <p class="public-home-eyebrow">Building Materials, Tools &amp; Hardware</p>
+      <h1 id="shop-home-title">Dependable Construction Supplies for Every Build</h1>
+      <p class="public-home-intro">Browse current prices and stock for cement, hollow blocks, steel, tools, and hardware. Add to cart and checkout when ready.</p>
+      <div class="public-home-actions">
+        <a class="public-home-button public-home-button--primary" href="/shop/products">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">storefront</span>
+          <span>Browse All Supplies</span>
+        </a>
+        <a class="public-home-button public-home-button--outline" href="/shop/track">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">local_shipping</span>
+          <span>Track Order</span>
+        </a>
       </div>
+    </div>
+  </section>
 
-      <!-- Quick Department Panel -->
-      <div class="shop-homepage-departments bg-surface border border-border rounded-lg p-6 sm:p-7 flex flex-col gap-5 shadow-card">
+  <!-- Category Grid (Quick Departments) -->
+  <section class="public-home-items" id="departments" aria-labelledby="departments-title" data-home-fade>
+    <div class="public-home-container">
+      <div class="public-home-section-heading">
         <div>
-          <span class="font-label text-label-sm text-primary uppercase tracking-wider">Quick Departments</span>
-          <h2 class="font-headline text-headline-md text-on-surface mt-1">Start by Category</h2>
+          <p class="public-home-eyebrow">Quick Departments</p>
+          <h2 id="departments-title">Start by Category</h2>
         </div>
+        <a class="public-home-text-link" href="/shop/products">View full catalog <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="public-home-item-grid">
+        <a href="/shop/products?category=masonry-blocks" class="public-home-item-card">
+          <div class="public-home-item-image public-home-item-image--1" role="img" aria-label="Masonry & Blocks">
+            <span class="material-symbols-outlined" aria-hidden="true">foundation</span>
+          </div>
+          <div class="public-home-item-copy">
+            <p class="public-home-item-category">Masonry &amp; Blocks</p>
+            <h3>Hollow blocks and masonry materials</h3>
+            <p class="public-home-item-description">CHB, cement, sand, gravel</p>
+            <div class="public-home-item-meta">
+              <strong></strong>
+              <span></span>
+            </div>
+          </div>
+        </a>
 
-        <div class="shop-homepage-category-grid grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <a href="/shop/products?category=masonry-blocks" data-component-type="card" class="shop-homepage-category p-4 rounded-xl border border-border bg-background hover:bg-primary-tint/40 flex flex-col gap-2 transition-colors">
-            <span class="shop-homepage-category-icon inline-flex items-center justify-center w-10 h-10 rounded-xl bg-primary-container text-on-primary-container">
-              <span class="material-symbols-outlined" aria-hidden="true">foundation</span>
-            </span>
-            <span class="shop-homepage-category-title">Masonry &amp; Blocks</span>
-            <span class="shop-homepage-category-description">Hollow blocks and masonry materials</span>
-          </a>
+        <a href="/shop/products?category=steel-rebar" class="public-home-item-card">
+          <div class="public-home-item-image public-home-item-image--2" role="img" aria-label="Steel & Tie Wire">
+            <span class="material-symbols-outlined" aria-hidden="true">construction</span>
+          </div>
+          <div class="public-home-item-copy">
+            <p class="public-home-item-category">Steel &amp; Tie Wire</p>
+            <h3>Deformed bars, GI wire, nails</h3>
+            <p class="public-home-item-description">Rebar, tie wire, common nails</p>
+            <div class="public-home-item-meta">
+              <strong></strong>
+              <span></span>
+            </div>
+          </div>
+        </a>
 
-          <a href="/shop/products?category=steel-rebar" data-component-type="card" class="shop-homepage-category p-4 rounded-xl border border-border bg-background hover:bg-primary-tint/40 flex flex-col gap-2 transition-colors">
-            <span class="shop-homepage-category-icon inline-flex items-center justify-center w-10 h-10 rounded-xl bg-primary-container text-on-primary-container">
-              <span class="material-symbols-outlined" aria-hidden="true">construction</span>
-            </span>
-            <span class="shop-homepage-category-title">Steel &amp; Tie Wire</span>
-            <span class="shop-homepage-category-description">Deformed bars, GI wire, nails</span>
-          </a>
+        <a href="/shop/products?category=power-hand-tools" class="public-home-item-card">
+          <div class="public-home-item-image public-home-item-image--3" role="img" aria-label="Tools & Hardware">
+            <span class="material-symbols-outlined" aria-hidden="true">hardware</span>
+          </div>
+          <div class="public-home-item-copy">
+            <p class="public-home-item-category">Tools &amp; Hardware</p>
+            <h3>Drills, hammers, fasteners</h3>
+            <p class="public-home-item-description">Power tools, hand tools, screws</p>
+            <div class="public-home-item-meta">
+              <strong></strong>
+              <span></span>
+            </div>
+          </div>
+        </a>
 
-          <a href="/shop/products?category=power-hand-tools" data-component-type="card" class="shop-homepage-category p-4 rounded-xl border border-border bg-background hover:bg-primary-tint/40 flex flex-col gap-2 transition-colors">
-            <span class="shop-homepage-category-icon inline-flex items-center justify-center w-10 h-10 rounded-xl bg-primary-container text-on-primary-container">
-              <span class="material-symbols-outlined" aria-hidden="true">hardware</span>
-            </span>
-            <span class="shop-homepage-category-title">Tools &amp; Hardware</span>
-            <span class="shop-homepage-category-description">Drills, hammers, fasteners</span>
-          </a>
+        <a href="/shop/products?category=plumbing-pvc" class="public-home-item-card">
+          <div class="public-home-item-image public-home-item-image--4" role="img" aria-label="Pipes & Fittings">
+            <span class="material-symbols-outlined" aria-hidden="true">plumbing</span>
+          </div>
+          <div class="public-home-item-copy">
+            <p class="public-home-item-category">Pipes &amp; Fittings</p>
+            <h3>PVC pipes, fittings, and valves</h3>
+            <p class="public-home-item-description">PVC, elbows, couplings, valves</p>
+            <div class="public-home-item-meta">
+              <strong></strong>
+              <span></span>
+            </div>
+          </div>
+        </a>
 
-          <a href="/shop/products?category=plumbing-pvc" data-component-type="card" class="shop-homepage-category p-4 rounded-xl border border-border bg-background hover:bg-primary-tint/40 flex flex-col gap-2 transition-colors">
-            <span class="shop-homepage-category-icon shop-homepage-category-icon--accent inline-flex items-center justify-center w-10 h-10 rounded-xl bg-accent-container text-on-accent-container">
-              <span class="material-symbols-outlined" aria-hidden="true">plumbing</span>
-            </span>
-            <span class="shop-homepage-category-title">Pipes &amp; Fittings</span>
-            <span class="shop-homepage-category-description">PVC pipes, fittings, and valves</span>
-          </a>
+        <a href="/shop/products?category=electrical" class="public-home-item-card">
+          <div class="public-home-item-image public-home-item-image--5" role="img" aria-label="Electrical">
+            <span class="material-symbols-outlined" aria-hidden="true">electrical_services</span>
+          </div>
+          <div class="public-home-item-copy">
+            <p class="public-home-item-category">Electrical</p>
+            <h3>Wires, switches, breakers</h3>
+            <p class="public-home-item-description">THHN wire, outlets, panels</p>
+            <div class="public-home-item-meta">
+              <strong></strong>
+              <span></span>
+            </div>
+          </div>
+        </a>
+
+        <a href="/shop/products?category=paints-sealants" class="public-home-item-card">
+          <div class="public-home-item-image public-home-item-image--6" role="img" aria-label="Paints & Sealants">
+            <span class="material-symbols-outlined" aria-hidden="true">format_paint</span>
+          </div>
+          <div class="public-home-item-copy">
+            <p class="public-home-item-category">Paints &amp; Sealants</p>
+            <h3>Paints, waterproofing, adhesives</h3>
+            <p class="public-home-item-description">Enamel, epoxy, silicone sealant</p>
+            <div class="public-home-item-meta">
+              <strong></strong>
+              <span></span>
+            </div>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Service Highlights -->
+  <section class="public-home-about" id="advantages" aria-labelledby="advantages-title" data-home-fade>
+    <div class="public-home-container public-home-about-grid">
+      <figure class="public-home-about-image" style="background: var(--rcs-primary-container);">
+        <div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--rcs-on-primary-container);font-size:48px;">
+          <span class="material-symbols-outlined" aria-hidden="true">verified</span>
         </div>
-
-        <div class="shop-homepage-catalog-link pt-3 border-t border-border flex items-center justify-between text-sm">
-          <span class="text-on-surface-muted font-body">Need help finding an item?</span>
-          <a href="/shop/products" class="font-label text-label-md text-primary hover:underline">View full catalog →</a>
+      </figure>
+      <div class="public-home-about-copy">
+        <p class="public-home-eyebrow">Why Choose RCS</p>
+        <h2 id="advantages-title">Store Advantages</h2>
+        <p>We make sourcing construction supplies straightforward — real stock visibility, flexible fulfillment, and counter support when you need it.</p>
+        <div class="public-home-stats">
+          <div>
+            <strong>Real-Time</strong>
+            <span>Stock Clarity</span>
+          </div>
+          <div>
+            <strong>Local</strong>
+            <span>Delivery &amp; Pickup</span>
+          </div>
+          <div>
+            <strong>Straightforward</strong>
+            <span>Ordering</span>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Service Highlights Strip -->
-  <section aria-label="Store Advantages" class="shop-homepage-features">
-    <div class="shop-homepage-feature-grid bg-surface border border-border rounded-lg grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border shadow-card">
-      <div class="shop-homepage-feature p-6 flex items-start gap-4">
-        <span class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-primary-tint text-primary shrink-0">
-          <span class="material-symbols-outlined" aria-hidden="true">inventory</span>
-        </span>
-        <div>
-          <h3 class="font-title text-title-md text-on-surface">Real-Time Stock Clarity</h3>
-          <p class="font-body text-body-md text-on-surface-muted mt-0.5">See exact unit counts and availability before you order or visit.</p>
-        </div>
-      </div>
-
-      <div class="shop-homepage-feature p-6 flex items-start gap-4">
-        <span class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-primary-tint text-primary shrink-0">
-          <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
-        </span>
-        <div>
-          <h3 class="font-title text-title-md text-on-surface">Scheduled Local Delivery</h3>
-          <p class="font-body text-body-md text-on-surface-muted mt-0.5">Direct drop-off to your job site or quick counter pickup.</p>
-        </div>
-      </div>
-
-      <div class="shop-homepage-feature p-6 flex items-start gap-4">
-        <span class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-accent-container text-on-accent-container shrink-0">
-          <span class="material-symbols-outlined" aria-hidden="true">support_agent</span>
-        </span>
-        <div>
-          <h3 class="font-title text-title-md text-on-surface">Straightforward Ordering</h3>
-          <p class="font-body text-body-md text-on-surface-muted mt-0.5">Browse live listings and build a cart. Online checkout is coming soon.</p>
-        </div>
-      </div>
+  <!-- CTA Section -->
+  <section class="public-home-cta" aria-labelledby="shop-cta-title" data-home-fade>
+    <div class="public-home-container">
+      <p class="public-home-eyebrow">Need help finding an item?</p>
+      <h2 id="shop-cta-title">Visit Our Counter or Browse Online</h2>
+      <p>Call our counter at <a href="tel:<?= h($storePhoneHref) ?>"><?= h($storePhone) ?></a> or browse the current catalog below.</p>
+      <a class="public-home-button public-home-button--primary" href="/shop/products">Browse All Products</a>
     </div>
   </section>
 </main>
 
-<footer class="shop-homepage-footer">
-  <div class="shop-homepage-footer-inner">
-    <div class="shop-homepage-footer-brand">
-      <img src="/assets/images/rcs-logo.jpg" alt="" width="40" height="40">
-      <div>
-        <strong>Rolando Construction Supply</strong>
-        <span>418 National Highway · Open Mon–Sat, 7:00 AM–6:00 PM</span>
-      </div>
+<footer class="public-home-footer">
+  <div class="public-home-container public-home-footer-inner">
+    <a class="public-home-footer-brand" href="/shop">
+      <img src="/assets/images/rcs-logo.jpg" alt="<?= h($storeName) ?> logo" width="40" height="40">
+      <span><?= h($storeName) ?></span>
+    </a>
+    <div class="public-home-footer-details">
+      <p><?= h($storeAddress) ?> · Open Mon–Sat, 7:00 AM–6:00 PM</p>
+      <a href="tel:<?= h($storePhoneHref) ?>"><?= h($storePhone) ?></a>
     </div>
-    <nav aria-label="Footer navigation" class="shop-homepage-footer-links">
+    <nav class="public-home-footer-links" aria-label="Footer navigation">
       <a href="/shop/products">All products</a>
       <a href="/shop/track">Track order</a>
-      <a href="/shop/orders">Order history</a>
+      <?php if ($user !== null): ?>
+        <a href="/shop/orders">Order history</a>
+      <?php endif; ?>
       <a href="/login">Staff portal</a>
     </nav>
+    <p class="public-home-copyright">© <span data-home-year></span> <?= h($storeName) ?></p>
   </div>
 </footer>

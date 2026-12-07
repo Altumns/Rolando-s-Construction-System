@@ -6,7 +6,7 @@ $historyPath = current_user()['role'] === 'owner' ? '/owner/sales' : '/staff/sal
 ?>
 <!-- RCS:<?= current_user()['role'] === 'owner' ? 'OWNER' : 'STAFF' ?>_SIDEBAR -->
 <div class="flex-1 flex flex-col min-w-0">
-  <header class="bg-surface border-b border-border px-8 py-4 flex items-center justify-between gap-4 no-print">
+  <header class="bg-surface border-b border-border px-8 py-4 flex items-center justify-between gap-4 no-print" style="height: var(--rcs-header-height);">
     <div class="flex items-center gap-4">
       <a href="<?= h($historyPath) ?>" class="min-h-[44px] px-4 py-3 border border-border rounded text-primary font-label hover:bg-surface-subtle">← Back to Sales History</a>
       <div><h1 class="font-headline text-headline-lg">Sale Receipt</h1><p class="text-body-md text-on-surface-muted">Historical transaction details</p></div>

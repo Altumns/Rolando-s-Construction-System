@@ -44,7 +44,11 @@ $user = current_user();
       <h1 id="public-home-title">Dependable Construction Supplies for Every Build</h1>
       <p class="public-home-intro">Browse current prices and stock for cement, hollow blocks, steel, tools, and hardware. Online checkout is not available yet.</p>
       <div class="public-home-actions">
-        <a class="public-home-button public-home-button--primary" href="/login">Browse supplies</a>
+        <a class="public-home-button public-home-button--primary" href="/shop/products">Browse supplies</a>
+        <a class="public-home-button public-home-button--outline" href="/shop/track">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">local_shipping</span>
+          <span>Track Order</span>
+        </a>
       </div>
     </div>
   </section>
@@ -56,7 +60,7 @@ $user = current_user();
           <p class="public-home-eyebrow">Rolando Construction Supply</p>
           <h2 id="public-items-title">Featured items</h2>
         </div>
-        <a class="public-home-text-link" href="/login">View all products <span aria-hidden="true">→</span></a>
+        <a class="public-home-text-link" href="/shop/products">View all products <span aria-hidden="true">→</span></a>
       </div>
       <div class="public-home-item-grid">
         <?php for ($slot = 1; $slot <= 6; $slot++):
@@ -140,9 +144,9 @@ $user = current_user();
   <section class="public-home-cta" aria-labelledby="public-cta-title" data-home-fade>
     <div class="public-home-container">
       <p class="public-home-eyebrow">Need help finding an item?</p>
-      <h2 id="public-cta-title">[CALL TO ACTION HEADING]</h2>
-      <p>Call our counter at <a href="tel:<?= h($storePhoneHref) ?>"><?= h($storePhone) ?></a> or browse the current catalog.</p>
-      <a class="public-home-button public-home-button--primary" href="mailto:[EMAIL ADDRESS]">Contact us</a>
+      <h2 id="public-cta-title">Visit Our Counter or Browse Online</h2>
+      <p>Call our counter at <a href="tel:<?= h($storePhoneHref) ?>"><?= h($storePhone) ?></a> or browse the current catalog below.</p>
+      <a class="public-home-button public-home-button--primary" href="/shop/products">Browse All Products</a>
     </div>
   </section>
 </main>
@@ -155,7 +159,6 @@ $user = current_user();
     </a>
     <div class="public-home-footer-details">
       <p><?= h($storeAddress) ?> · Open Mon–Sat, 7:00 AM–6:00 PM</p>
-      <a href="mailto:[EMAIL ADDRESS]">[EMAIL ADDRESS]</a>
       <a href="tel:<?= h($storePhoneHref) ?>"><?= h($storePhone) ?></a>
     </div>
     <nav class="public-home-footer-links" aria-label="Footer navigation">

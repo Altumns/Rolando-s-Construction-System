@@ -6,14 +6,14 @@ $statusFilter = $viewData['status_filter'] ?? 'all';
 ?>
 <!-- RCS:OWNER_SIDEBAR -->
 <div class="flex-1 flex flex-col min-w-0">
-  <header class="bg-surface border-b border-border px-8 py-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+  <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4" style="height: var(--rcs-header-height);">
     <div>
       <h1 class="font-headline text-headline-lg text-on-surface">Deliveries</h1>
       <p class="font-body text-body-md text-on-surface-muted mt-0.5">Online orders marked for delivery fulfillment</p>
     </div>
     <a href="/owner/orders" class="inline-flex min-h-[44px] px-4 items-center rounded-xl border border-primary/40 text-primary font-label">All customer orders</a>
   </header>
-  <main class="p-8 flex flex-col gap-6 max-w-7xl w-full">
+  <main class="p-8 flex flex-col gap-6 w-full">
     <!-- RCS:NOTICE -->
     <form method="get" action="/owner/deliveries" class="flex flex-wrap gap-3 items-end">
       <label class="flex flex-col gap-1">

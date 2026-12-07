@@ -2,7 +2,7 @@
 <aside class="rcs-sidebar-shell w-64 shrink-0 bg-surface border-r border-border flex flex-col rcs-glass">
   <div class="rcs-sidebar-main flex flex-col">
     <!-- Brand Header -->
-    <div class="shrink-0 px-5 py-4 border-b border-border flex items-center gap-3 bg-surface">
+    <div class="shrink-0 px-5 py-4 border-b border-border flex items-center gap-3 bg-surface rcs-header" style="height: var(--rcs-header-height);">
       <img src="/assets/images/rcs-logo-no-text.jpg" alt="Rolando Construction Supply" class="w-10 h-10 object-contain rounded-xl border border-border bg-surface-subtle p-0.5 shadow-xs">
       <div class="flex flex-col min-w-0">
         <span class="font-headline text-title-md font-bold text-primary leading-tight" data-design-text-token="title-md">RCS</span>
@@ -11,7 +11,7 @@
     </div>
 
     <!-- Plain-Language Grouped Navigation -->
-    <nav aria-label="Owner Navigation" class="rcs-sidebar-nav px-3.5 py-4 flex flex-col gap-5">
+    <nav aria-label="Owner Navigation" class="rcs-sidebar-nav px-3.5 py-4 flex flex-col gap-5" id="ownerSidebarNav">
       <div class="flex flex-col gap-1">
         <span class="px-3 mb-1 font-label text-label-sm text-on-surface-muted/90 tracking-wider" data-design-text-token="label-sm">OVERVIEW</span>
         <a href="/owner/dashboard" class="rcs-nav-link flex items-center gap-3 min-h-[44px] px-3 py-2.5 rounded-xl font-label text-label-lg whitespace-nowrap" <?= $currentPath === '/owner/dashboard' ? 'aria-current="page"' : '' ?>>
@@ -115,3 +115,17 @@
     </form>
   </div>
 </aside>
+<script>
+(function() {
+  const nav = document.getElementById('ownerSidebarNav');
+  if (!nav) return;
+  const key = 'rcsOwnerSidebarScroll';
+  nav.addEventListener('scroll', () => {
+    sessionStorage.setItem(key, nav.scrollTop);
+  });
+  const saved = sessionStorage.getItem(key);
+  if (saved !== null) {
+    nav.scrollTop = parseInt(saved, 10);
+  }
+})();
+</script>

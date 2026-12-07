@@ -5,7 +5,7 @@ $u = current_user() ?? [];
 ?>
 <!-- RCS:OWNER_SIDEBAR -->
 <div class="flex-1 flex flex-col min-w-0">
-  <header class="bg-surface border-b border-border px-8 py-5 shadow-xs">
+  <header class="bg-surface border-b border-border px-8 py-4" style="height: var(--rcs-header-height);">
     <h1 class="font-headline text-headline-lg text-on-surface">Owner Profile</h1>
     <p class="font-body text-body-md text-on-surface-muted mt-0.5">Update your display name, email, or password</p>
   </header>

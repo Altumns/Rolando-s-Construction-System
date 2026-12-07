@@ -5,7 +5,7 @@ $r = $viewData['report'] ?? [];
 ?>
 <!-- RCS:OWNER_SIDEBAR -->
 <div class="flex-1 flex flex-col min-w-0">
-  <header class="bg-surface border-b border-border px-8 py-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+  <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4" style="height: var(--rcs-header-height);">
     <div>
       <h1 class="font-headline text-headline-lg text-on-surface">Operational Reports</h1>
       <p class="font-body text-body-md text-on-surface-muted mt-0.5">Live summary from sales, inventory, and accounts — read only</p>

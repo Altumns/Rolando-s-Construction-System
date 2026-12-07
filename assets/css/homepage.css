@@ -59,7 +59,7 @@ html {
   object-fit: contain;
   background: var(--rcs-surface-subtle);
   border: 1px solid var(--rcs-border);
-  border-radius: 10px;
+  border-radius: var(--rcs-radius-md);
 }
 
 .public-home-brand span {
@@ -113,7 +113,7 @@ html {
   color: var(--rcs-text);
   background: var(--rcs-surface-subtle);
   border: 1px solid var(--rcs-border-strong);
-  border-radius: 10px;
+  border-radius: var(--rcs-radius-md);
   font: 600 14px/1 var(--font-body);
   cursor: pointer;
 }
@@ -144,7 +144,7 @@ html {
   gap: 8px;
   padding: 11px 18px;
   border: 1px solid var(--rcs-primary);
-  border-radius: 11px;
+  border-radius: var(--rcs-radius-md);
   font: 700 14px/1.25 var(--font-body);
   text-align: center;
   text-decoration: none;
@@ -277,7 +277,7 @@ html {
   overflow: hidden;
   background: var(--rcs-background);
   border: 1px solid var(--rcs-border);
-  border-radius: 16px;
+  border-radius: var(--rcs-radius-lg);
   transition: border-color 160ms ease, transform 160ms ease;
 }
 
@@ -386,7 +386,7 @@ html {
   margin: 0;
   background: var(--rcs-primary-container);
   border: 1px solid var(--rcs-border);
-  border-radius: 18px;
+  border-radius: var(--rcs-radius-xl);
 }
 
 .public-home-about-copy > p:not(.public-home-eyebrow) {
@@ -447,7 +447,7 @@ html {
   padding: 22px 18px;
   background: var(--rcs-surface);
   border: 1px solid var(--rcs-border-strong);
-  border-radius: 14px;
+  border-radius: var(--rcs-radius-lg);
 }
 
 .public-home-cert-badge {
@@ -461,7 +461,7 @@ html {
   color: var(--rcs-on-primary-container);
   background: var(--rcs-primary-tint);
   border: 1px solid var(--rcs-border-strong);
-  border-radius: 50%;
+  border-radius: var(--rcs-radius-full);
   font: 700 17px/1 var(--font-body);
 }
 
@@ -537,7 +537,7 @@ html {
   object-fit: contain;
   background: var(--rcs-surface-subtle);
   border: 1px solid var(--rcs-border);
-  border-radius: 9px;
+  border-radius: var(--rcs-radius-sm);
 }
 
 .public-home-footer-details p {

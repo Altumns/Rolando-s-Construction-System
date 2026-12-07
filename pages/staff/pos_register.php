@@ -5,7 +5,7 @@ echo <<<'PAGE'
 <!-- Staff Persistent Left Sidebar (Shared Shell) -->
   <!-- RCS:STAFF_SIDEBAR -->
   <div class="flex-1 flex flex-col min-w-0">
-    <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+    <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4" style="height: var(--rcs-header-height);">
       <div>
         <h1 class="font-headline text-headline-lg text-on-surface">Point of Sale (POS Register)</h1>
         <p class="font-body text-body-md text-on-surface-muted">Tap items on the left to add them to the customer's counter bill</p>

@@ -160,10 +160,11 @@ select { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.o
 .whitespace-nowrap { white-space: nowrap; }
 .text-balance { text-wrap: balance; }
 .text-pretty { text-wrap: pretty; }
-.rounded { border-radius: 8px; }
-.rounded-full { border-radius: 9999px; }
-.rounded-md { border-radius: 12px; }
-.rounded-lg { border-radius: 16px; }
+.rounded { border-radius: var(--rcs-radius-sm); }
+.rounded-full { border-radius: var(--rcs-radius-full); }
+.rounded-md { border-radius: var(--rcs-radius-md); }
+.rounded-lg { border-radius: var(--rcs-radius-lg); }
+.rounded-xl { border-radius: var(--rcs-radius-xl); }
 .border { border-width: 1px; }
 .border-2 { border-width: 2px; }
 .border-y { border-top-width: 1px; border-bottom-width: 1px; }

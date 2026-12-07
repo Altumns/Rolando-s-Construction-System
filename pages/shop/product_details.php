@@ -1,62 +1,112 @@
 <?php
 $product = $viewData['product'];
 $pageTitle = $product['name'] . ' — Rolando Construction Supply';
-$bodyClass = 'bg-background text-on-surface font-body min-h-screen flex flex-col';
+$bodyClass = 'public-homepage-page min-h-screen flex flex-col';
 $quantity = (int) $product['quantity'];
 $priceCents = (int) round((float) $product['selling_price'] * 100);
+$storeSettings = portal_settings_get();
+$storePhone = trim((string) ($storeSettings['store_phone'] ?? '')) ?: '(02) 8452-9100';
+$storePhoneHref = preg_replace('/[^0-9+]/', '', $storePhone) ?: '0284529100';
 ?>
-<div class="bg-primary text-on-primary border-b border-primary-hover">
-  <div class="max-w-7xl mx-auto px-6 py-2 flex flex-wrap items-center justify-between gap-4">
-    <span class="font-body text-label-md">Need help ordering? Call our counter: (02) 8452-9100</span>
-    <span class="font-body text-label-md">Open Mon–Sat, 7:00 AM – 6:00 PM</span>
-  </div>
-</div>
 <!-- RCS:SHOP_HEADER -->
 
-<main class="flex-1 max-w-7xl w-full mx-auto px-6 py-8 flex flex-col gap-6">
-  <a href="/shop/products" class="inline-flex items-center gap-2 font-label text-label-lg text-primary hover:underline">
-    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>Back to all products
+<main class="public-home-container flex-1" style="padding-top: 24px; padding-bottom: 48px;">
+  <a href="/shop/products" class="public-home-button public-home-button--outline" style="display: inline-flex; align-items: center; gap: 8px; margin-bottom: 24px; min-height: 44px;">
+    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+    <span>Back to all products</span>
   </a>
-  <section class="bg-surface border border-border rounded-lg p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start shadow-card">
-    <div class="lg:col-span-5 bg-surface-subtle border border-border rounded-xl overflow-hidden">
-      <div class="w-full h-72 sm:h-96 product-art product-art--blocks" role="img" aria-label="<?= h($product['category_name']) ?>">
-        <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
-      </div>
-    </div>
-    <div class="lg:col-span-7 flex flex-col gap-5">
-      <div class="flex flex-col gap-2">
-        <span class="inline-flex items-center self-start px-2.5 py-1 rounded-full bg-primary-tint font-label text-label-sm text-primary"><?= h($product['category_name']) ?> · SKU: <?= h($product['sku']) ?></span>
-        <h1 class="font-headline text-headline-lg text-on-surface"><?= h($product['name']) ?></h1>
-        <p class="font-body text-body-md text-on-surface-muted"><?= $quantity > 0 ? number_format($quantity) . ' ' . h($product['unit']) . ' available' : 'Currently out of stock' ?></p>
-      </div>
-      <div class="p-4 sm:p-5 rounded-xl bg-primary-tint/80 border border-primary-container">
-        <span class="font-label text-label-md text-on-primary-container">Price per <?= h($product['unit']) ?> · VAT-exclusive</span>
-        <p class="font-display text-display-lg text-primary tabular-nums"><?= h(shop_format_money($priceCents)) ?></p>
-      </div>
-      <p class="font-body text-body-lg text-on-surface text-pretty"><?= h($product['description'] ?: 'Ask our team for more product information.') ?></p>
-      <form action="/shop/cart/add" method="post" class="flex flex-col gap-3 pt-2">
-        <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
-        <label for="qty-input" class="font-label text-label-lg text-on-surface">Quantity (<?= h($product['unit']) ?>)</label>
-        <div class="flex flex-wrap items-end gap-3">
-          <input id="qty-input" name="quantity" type="number" value="1" min="1" max="<?= max(1, $quantity) ?>" required <?= $quantity < 1 ? 'disabled' : '' ?> class="min-h-[48px] w-32 px-3 text-center font-mono text-title-lg text-on-surface border border-border-strong rounded-xl">
-          <button type="submit" <?= $quantity < 1 ? 'disabled' : '' ?> class="flex-1 min-w-[220px] inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 bg-primary hover:bg-primary-hover disabled:bg-surface-subtle disabled:text-on-surface-muted disabled:cursor-not-allowed text-on-primary font-label text-label-lg rounded-xl">
-            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">add_shopping_cart</span>
-            <?= $quantity > 0 ? 'Add to Cart' : 'Out of Stock' ?>
-          </button>
+
+  <section class="bg-surface border border-border rounded-xl overflow-hidden" style="background: var(--rcs-surface); border: 1px solid var(--rcs-border); border-radius: var(--rcs-radius-xl);">
+    <div style="display: grid; grid-template-columns: 1fr; gap: 0;">
+      <!-- Product Image -->
+      <div class="lg:col-span-5 bg-surface-subtle border-b border-border" style="background: var(--rcs-surface-subtle); border-bottom: 1px solid var(--rcs-border); position: relative;">
+        <div class="w-full h-72 sm:h-96 product-art product-art--blocks" role="img" aria-label="<?= h($product['category_name']) ?>" style="width: 100%; height: 288px; display: flex; align-items: center; justify-content: center; position: relative;">
+          <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 64px; color: var(--rcs-on-primary-container);">inventory_2</span>
+          <?php if ($quantity === 0): ?>
+            <div style="position: absolute; inset: 0; background: rgba(17, 28, 51, 0.6); display: flex; align-items: center; justify-content: center; z-index: 2;">
+              <div style="background: var(--rcs-error-container); color: var(--rcs-on-error-container); border: 3px solid var(--rcs-error); border-radius: var(--rcs-radius-lg); padding: 16px 32px; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 32px rgb(0 0 0 / 0.4);">
+                <span style="font: 700 18px/1.3 var(--font-body); letter-spacing: 0.05em; text-transform: uppercase;">Out of Stock</span>
+              </div>
+            </div>
+          <?php endif; ?>
         </div>
-        <p class="font-body text-label-md text-on-surface-muted">Adding items to your cart does not reserve or deduct stock. Availability is checked again when quantities change.</p>
-      </form>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-5 border-t border-border">
-        <div class="flex items-start gap-3">
-          <span class="material-symbols-outlined text-primary" aria-hidden="true">local_shipping</span>
-          <div><p class="font-label text-label-md text-on-surface">Delivery details</p><p class="font-body text-body-sm text-on-surface-muted">Confirmed when ordering is available.</p></div>
+      </div>
+
+      <!-- Product Details -->
+      <div class="lg:col-span-7 p-6 lg:p-8" style="padding: 24px;">
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;">
+          <span style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--rcs-primary-tint); border: 1px solid var(--rcs-primary-container); border-radius: var(--rcs-radius-full); font: 700 12px/1.4 var(--font-body); color: var(--rcs-primary);"><?= h($product['category_name']) ?> · SKU: <?= h($product['sku']) ?></span>
+          <h1 style="margin: 0; font: 700 clamp(32px, 4vw, 44px)/1.12 var(--font-heading); letter-spacing: -0.04em; color: var(--rcs-text); text-wrap: balance;"><?= h($product['name']) ?></h1>
+          <p style="margin: 0; font: 500 16px/1.5 var(--font-body); color: <?= $quantity > 0 ? 'var(--rcs-text)' : 'var(--rcs-error)' ?>;"><?= $quantity > 0 ? number_format($quantity) . ' ' . h($product['unit']) . ' available' : 'Currently out of stock' ?></p>
         </div>
-        <div class="flex items-start gap-3">
-          <span class="material-symbols-outlined text-primary" aria-hidden="true">store</span>
-          <div><p class="font-label text-label-md text-on-surface">Yard pickup</p><p class="font-body text-body-sm text-on-surface-muted">Contact the counter for current pickup arrangements.</p></div>
+
+        <div style="padding: 20px; background: var(--rcs-primary-tint); border: 1px solid var(--rcs-primary-container); border-radius: var(--rcs-radius-xl); margin-bottom: 24px;">
+          <span style="display: block; font: 700 14px/1.4 var(--font-body); color: var(--rcs-on-primary-container); margin-bottom: 4px;">Price per <?= h($product['unit']) ?> · VAT-exclusive</span>
+          <p style="margin: 0; font: 700 36px/1.1 var(--font-heading); color: var(--rcs-primary); font-variant-numeric: tabular-nums;"><?= h(shop_format_money($priceCents)) ?></p>
+        </div>
+
+        <p style="font: 500 16px/1.7 var(--font-body); color: var(--rcs-text); margin-bottom: 24px;"><?= h($product['description'] ?: 'Ask our team for more product information.') ?></p>
+
+        <form action="/shop/cart/add" method="post" style="display: flex; flex-direction: column; gap: 12px;">
+          <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
+          <label for="qty-input" style="font: 700 16px/1.4 var(--font-body); color: var(--rcs-text);">Quantity (<?= h($product['unit']) ?>)</label>
+          <?php if ($quantity > 0): ?>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; background: var(--rcs-surface); border: 1px solid var(--rcs-border-strong); border-radius: var(--rcs-radius-md); overflow: hidden; max-width: 180px;" data-quantity>
+                <button type="button" data-step="-1" aria-label="Remove one from quantity" style="min-width: 48px; min-height: 48px; background: none; border: none; border-right: 1px solid var(--rcs-border-strong); font: 700 24px/1 var(--font-body); color: var(--rcs-text); cursor: pointer;">−</button>
+                <label class="sr-only" for="qty-input">Quantity for <?= h($product['name']) ?></label>
+                <input id="qty-input" name="quantity" type="number" value="1" min="1" max="<?= max(1, $quantity) ?>" required style="min-width: 0; min-height: 48px; padding: 0; border: none; background: transparent; text-align: center; font: 700 20px/1 var(--font-mono); color: var(--rcs-text); -moz-appearance: textfield;">
+                <button type="button" data-step="1" aria-label="Add one to quantity" style="min-width: 48px; min-height: 48px; background: none; border: none; border-left: 1px solid var(--rcs-border-strong); font: 700 24px/1 var(--font-body); color: var(--rcs-text); cursor: pointer;">+</button>
+              </div>
+              <button type="submit" class="public-home-button public-home-button--primary" style="width: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap;">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">add_shopping_cart</span>
+                Add to Cart
+              </button>
+            </div>
+          <?php else: ?>
+            <button type="submit" class="public-home-button public-home-button--primary" disabled style="width: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; background: var(--rcs-surface-subtle); border-color: var(--rcs-border); color: var(--rcs-text-muted); cursor: not-allowed;">
+              Out of Stock
+            </button>
+          <?php endif; ?>
+          <p style="font: 500 13px/1.5 var(--font-body); color: var(--rcs-text-muted); margin: 0;">Adding items to your cart does not reserve or deduct stock. Availability is checked again when quantities change.</p>
+        </form>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-top: 24px; border-top: 1px solid var(--rcs-border); margin-top: 16px;">
+          <div style="display: flex; gap: 12px; align-items: flex-start;">
+            <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 24px; color: var(--rcs-primary); flex-shrink: 0; margin-top: 2px;">local_shipping</span>
+            <div>
+              <p style="font: 700 14px/1.4 var(--font-body); color: var(--rcs-text); margin: 0 0 4px;">Delivery details</p>
+              <p style="font: 500 13px/1.5 var(--font-body); color: var(--rcs-text-muted); margin: 0;">Confirmed when ordering is available.</p>
+            </div>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: flex-start;">
+            <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 24px; color: var(--rcs-primary); flex-shrink: 0; margin-top: 2px;">store</span>
+            <div>
+              <p style="font: 700 14px/1.4 var(--font-body); color: var(--rcs-text); margin: 0 0 4px;">Yard pickup</p>
+              <p style="font: 500 13px/1.5 var(--font-body); color: var(--rcs-text-muted); margin: 0;">Contact the counter for current pickup arrangements.</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 </main>
+
 <!-- RCS:SHOP_FOOTER -->
+
+<script>
+document.querySelectorAll('[data-quantity]:not([data-quantity-initialized])').forEach(stepper => {
+  stepper.setAttribute('data-quantity-initialized', 'true');
+  const input = stepper.querySelector('input[type="number"]');
+  const min = parseInt(input.min, 10) || 1;
+  const max = parseInt(input.max, 10) || 999;
+  stepper.querySelector('[data-step="-1"]').addEventListener('click', () => {
+    const val = parseInt(input.value, 10) || min;
+    if (val > min) input.value = val - 1;
+  });
+  stepper.querySelector('[data-step="1"]').addEventListener('click', () => {
+    const val = parseInt(input.value, 10) || min;
+    if (val < max) input.value = val + 1;
+  });
+});
+</script>

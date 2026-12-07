@@ -5,7 +5,7 @@ $products = $viewData['products'] ?? [];
 ?>
 <!-- RCS:STAFF_SIDEBAR -->
 <div class="flex-1 flex flex-col min-w-0">
-  <header class="bg-surface border-b border-border px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+  <header class="bg-surface border-b border-border px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4" style="height: var(--rcs-header-height);">
     <div>
       <h1 class="font-headline text-headline-lg text-on-surface">Product Listings</h1>
       <p class="font-body text-body-md text-on-surface-muted">Create and update customer-facing product details. Stock and cost data remain owner-managed.</p>

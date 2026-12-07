@@ -4,7 +4,7 @@ $bodyClass = 'bg-background text-on-surface font-body min-h-[1024px] flex';
 echo <<<'PAGE'
 <!-- RCS:OWNER_SIDEBAR -->
 <div class="flex-1 flex flex-col min-w-0">
-  <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+  <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4" style="height: var(--rcs-header-height);">
     <div>
       <h1 class="font-headline text-headline-lg text-on-surface">Low Stock Items</h1>
       <p class="font-body text-body-md text-on-surface-muted"><!-- RCS:LOW_STOCK_COUNT --> products are at or below their reorder point.</p>

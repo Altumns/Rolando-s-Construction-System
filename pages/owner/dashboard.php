@@ -9,9 +9,8 @@ echo str_replace('<!-- RCS:DASHBOARD_DATE -->', h(date('l, F j, Y')), <<<'PAGE'
 <div class="flex-1 flex flex-col min-w-0">
 
   <!-- Owner Top Header -->
-  <header class="rcs-dashboard-header bg-surface border-b border-border px-8 py-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+  <header class="rcs-dashboard-header bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4" style="height: var(--rcs-header-height);">
     <div>
-      <p class="rcs-dashboard-eyebrow">STORE OVERVIEW</p>
       <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Owner Dashboard</h1>
       <p class="font-body text-body-md text-on-surface-muted mt-0.5" data-design-text-token="body-md"><!-- RCS:DASHBOARD_DATE --> <span aria-hidden="true">·</span> Daily store summary</p>
     </div>

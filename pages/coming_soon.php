@@ -19,7 +19,7 @@ $bodyClass = 'bg-background text-on-surface font-body min-h-[1024px] flex';
 <!-- RCS:STAFF_SIDEBAR -->
 <?php endif; ?>
 <div class="flex-1 flex flex-col min-w-0">
-  <header class="bg-surface border-b border-border px-8 py-5">
+  <header class="bg-surface border-b border-border px-8 py-4" style="height: var(--rcs-header-height);">
     <h1 class="font-headline text-headline-lg text-on-surface"><?= h($heading) ?></h1>
   </header>
   <main class="p-8 flex flex-col gap-6 max-w-7xl w-full">

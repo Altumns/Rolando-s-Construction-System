@@ -169,8 +169,10 @@ $shopScreens = [
 ];
 $user = current_user();
 $isShopPath = $route === '/shop' || str_starts_with($route, '/shop/');
-if ($user === null && ($isShopPath || in_array($screen, $shopScreens, true))) {
-    $_SESSION['_flash_login_error'] ??= 'Please sign in to access the shop.';
+$publicShopPaths = ['/shop', '/shop/products', '/shop/product', '/shop/track'];
+$requiresAuth = $isShopPath && !in_array($route, $publicShopPaths, true);
+if ($user === null && $requiresAuth) {
+    $_SESSION['_flash_login_error'] ??= 'Please sign in to access your cart, checkout, or orders.';
     redirect('/login');
 }
 
@@ -1059,7 +1061,7 @@ $backendScreens = [
   <link rel="stylesheet" href="<?= h($basePath) ?>/assets/css/app.css">
   <link rel="stylesheet" href="<?= h($basePath) ?>/assets/css/utilities.css">
   <link rel="stylesheet" href="<?= h($basePath) ?>/assets/css/components.css">
-  <?php if ($screen === 'homepage_homepage'): ?>
+  <?php if (in_array($screen, ['homepage_homepage', 'shop_homepage_shop', 'product_catalog_shop_products', 'product_details_shop_product', 'shopping_cart_shop_cart', 'checkout_shop_checkout', 'order_tracking_shop_track', 'order_history_shop_orders'], true)): ?>
   <link rel="stylesheet" href="<?= h($basePath) ?>/assets/css/homepage.css">
   <?php endif; ?>
 </head>
