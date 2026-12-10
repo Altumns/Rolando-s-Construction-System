@@ -44,6 +44,7 @@ RCS is a PHP web application for the Rolando Construction Supply store. The curr
 6. Open [http://localhost/RCS/login](http://localhost/RCS/login).
 
 For an existing Stage 3 database, run `php tools/migrate_stage4.php` once to apply the POS migration. It is safe to rerun. A new installation already receives the current schema from `sql/schema.sql`.
+For an existing database, run `php tools/migrate_product_images.php` once to add optional product images. It is safe to rerun. New installations receive this column from `sql/schema.sql`. Staff and Owners can upload JPG, PNG, or WebP images up to 5 MB from Add/Edit Product; uploaded images appear in the customer catalog and product details.
 
 You can use PHP's built-in server instead of Apache:
 

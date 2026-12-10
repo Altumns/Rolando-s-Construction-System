@@ -14,7 +14,7 @@ $productId = (int) ($product['id'] ?? 0);
     <a href="/staff/products" class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 border border-border-strong rounded-xl font-label text-label-md text-primary">Back to listings</a>
   </header>
   <main class="p-5 lg:p-8 max-w-4xl w-full">
-    <form action="/staff/products/save" method="post" class="bg-surface border border-border rounded-xl p-6 flex flex-col gap-5 shadow-card">
+    <form action="/staff/products/save" method="post" enctype="multipart/form-data" class="bg-surface border border-border rounded-xl p-6 flex flex-col gap-5 shadow-card">
       <input type="hidden" name="product_id" value="<?= $productId ?>">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <label class="flex flex-col gap-1.5">
@@ -50,7 +50,21 @@ $productId = (int) ($product['id'] ?? 0);
           <span class="font-label text-label-md text-on-surface">Description (optional)</span>
           <textarea name="description" rows="4" maxlength="60000" class="w-full px-3 py-2 border border-border-strong rounded-xl"><?= h($product['description'] ?? '') ?></textarea>
         </label>
+        <label class="flex flex-col gap-1.5 md:col-span-2">
+          <span class="font-label text-label-md text-on-surface">Product image (optional)</span>
+          <input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="min-h-[44px] px-3 py-2 border border-border-strong rounded-xl">
+          <span class="font-body text-label-sm text-on-surface-muted">JPG, PNG, or WebP; up to 5 MB.</span>
+        </label>
       </div>
+      <?php if ($product !== null && ($imagePath = catalog_product_image_url($product['image_path'] ?? null)) !== null): ?>
+        <div class="flex flex-wrap items-center gap-4 rounded-xl border border-border p-3">
+          <img src="<?= h($imagePath) ?>" alt="Current product image" width="96" height="96" style="width: 96px; height: 96px; object-fit: cover; border-radius: 8px;">
+          <label class="inline-flex items-center gap-2 font-body text-body-sm text-on-surface">
+            <input type="checkbox" name="remove_image" value="1">
+            Remove current image
+          </label>
+        </div>
+      <?php endif; ?>
       <?php if ($product === null): ?>
         <p class="font-body text-label-md text-on-surface-muted bg-primary-tint/60 rounded-xl p-3">New listings start with zero stock. Ask an owner to receive stock before the item can be added to a customer cart.</p>
       <?php else: ?>

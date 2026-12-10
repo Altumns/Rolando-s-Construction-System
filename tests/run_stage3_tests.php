@@ -535,6 +535,11 @@ try {
     check($categoryPost['status'] === 303 && catalog_category($categoryId)['description'] === 'Edited through the Owner form', 'category form submits with CSRF protection');
 
     $productEditPage = web_request('/owner/products/edit?id=' . $productId, $cookieJar);
+    check(
+        str_contains($productEditPage['body'], 'enctype="multipart/form-data"')
+            && str_contains($productEditPage['body'], 'name="image"'),
+        'owner product form accepts an optional customer-facing image'
+    );
     $productPost = web_request('/owner/products/save', $cookieJar, 'POST', [
         'csrf_token' => form_token($productEditPage['body']),
         'product_id' => (string) $productId,

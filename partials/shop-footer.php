@@ -5,10 +5,11 @@ $storePhone = trim((string) ($storeSettings['store_phone'] ?? '')) ?: '(02) 8452
 $storePhoneHref = preg_replace('/[^0-9+]/', '', $storePhone) ?: '0284529100';
 $storeAddress = trim((string) ($storeSettings['store_address'] ?? '')) ?: '418 National Highway';
 $user = current_user();
+$customerHomeUrl = ($screen ?? '') === 'homepage_homepage' ? '/' : '/shop';
 ?>
 <footer class="public-home-footer">
   <div class="public-home-container public-home-footer-inner">
-    <a class="public-home-footer-brand" href="/shop">
+    <a class="public-home-footer-brand" href="<?= h($customerHomeUrl) ?>">
       <img src="/assets/images/rcs-logo.jpg" alt="<?= h($storeName) ?> logo" width="40" height="40">
       <span><?= h($storeName) ?></span>
     </a>

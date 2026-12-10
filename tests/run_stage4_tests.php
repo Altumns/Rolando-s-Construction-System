@@ -195,7 +195,25 @@ try {
     s4_check($guestPos['status'] === 303, 'guest cannot access the POS (HTTP ' . $guestPos['status'] . ', redirect ' . $guestPos['location'] . ', body ' . substr(strip_tags($guestPos['body']), 0, 80) . ')');
     $ownerLogin = s4_request('/login', $cookieOwner);
     $ownerSigned = s4_request('/login', $cookieOwner, 'POST', ['csrf_token' => s4_token($ownerLogin['body']), 'username' => $ownerName, 'password' => 'RcsStage4Test!2026']);
-    s4_check($ownerSigned['status'] === 303 && s4_request('/owner/sales', $cookieOwner)['status'] === 200 && s4_request('/staff/pos', $cookieOwner)['status'] === 200, 'Owner can access sales history and the POS');
+    $ownerSalesPage = s4_request('/owner/sales', $cookieOwner);
+    s4_check($ownerSigned['status'] === 303 && $ownerSalesPage['status'] === 200
+        && str_contains($ownerSalesPage['body'], 'href="/owner/pos"'), 'Owner sales history opens the owner POS register');
+    $ownerPos = s4_request('/owner/pos', $cookieOwner);
+    s4_check($ownerPos['status'] === 200 && str_contains($ownerPos['body'], 'Owner Portal')
+        && str_contains($ownerPos['body'], 'action="/owner/checkout"')
+        && (string) $pdo->query('SELECT role FROM users WHERE id = ' . $ownerId)->fetchColumn() === 'owner',
+        'Owner POS uses owner navigation and preserves the owner role');
+    preg_match('/name="idempotency_key" value="([a-f0-9]{64})"/', $ownerPos['body'], $ownerNonce);
+    $ownerCheckout = s4_request('/owner/checkout', $cookieOwner, 'POST', [
+        'csrf_token' => s4_token($ownerPos['body']),
+        'idempotency_key' => $ownerNonce[1],
+        'cash_received' => '5.00',
+        'items' => [$productB => '1'],
+    ]);
+    s4_check($ownerCheckout['status'] === 303 && str_contains($ownerCheckout['location'], '/sales/receipt?id='),
+        'Owner can complete a sale from the owner POS register');
+    preg_match('/id=(\d+)/', $ownerCheckout['location'], $ownerSaleIdMatch);
+    if ((int) ($ownerSaleIdMatch[1] ?? 0) > 0) $saleIds[] = (int) $ownerSaleIdMatch[1];
     $staffLogin = s4_request('/login', $cookieStaff);
     $staffSigned = s4_request('/login', $cookieStaff, 'POST', ['csrf_token' => s4_token($staffLogin['body']), 'username' => $staffName, 'password' => 'RcsStage4Test!2026']);
     s4_check($staffSigned['status'] === 303, 'Staff can sign in for POS route checks');

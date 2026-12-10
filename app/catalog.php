@@ -87,7 +87,7 @@ function catalog_set_category_active(int $id, bool $active): void
 
 function catalog_products(string $search = '', int $categoryId = 0, bool $includeArchived = false): array
 {
-    $sql = 'SELECT p.id, p.category_id, p.sku, p.barcode, p.name, p.description, p.unit,
+    $sql = 'SELECT p.id, p.category_id, p.sku, p.barcode, p.name, p.description, p.image_path, p.unit,
                    p.cost_price, p.selling_price, p.reorder_level, p.is_archived,
                    c.name AS category_name, COALESCE(i.quantity, 0) AS quantity
             FROM products p
@@ -114,7 +114,7 @@ function catalog_products(string $search = '', int $categoryId = 0, bool $includ
 function catalog_product(int $id): ?array
 {
     $statement = db()->prepare(
-        'SELECT p.id, p.category_id, p.sku, p.barcode, p.name, p.description, p.unit,
+        'SELECT p.id, p.category_id, p.sku, p.barcode, p.name, p.description, p.image_path, p.unit,
                 p.cost_price, p.selling_price, p.reorder_level, p.is_archived,
                 COALESCE(i.quantity, 0) AS quantity
          FROM products p LEFT JOIN inventory i ON i.product_id = p.id WHERE p.id = :id'
@@ -143,7 +143,7 @@ function catalog_shop_products(string $search = '', string $categorySlug = '', b
         'newest' => 'p.created_at DESC, p.name ASC',
         default => 'p.name ASC',
     };
-    $sql = 'SELECT p.id, p.category_id, p.sku, p.barcode, p.name, p.description, p.unit,
+    $sql = 'SELECT p.id, p.category_id, p.sku, p.barcode, p.name, p.description, p.image_path, p.unit,
                    p.selling_price, p.reorder_level, c.name AS category_name, c.slug AS category_slug,
                    COALESCE(i.quantity, 0) AS quantity
             FROM products p
@@ -177,7 +177,7 @@ function catalog_shop_products(string $search = '', string $categorySlug = '', b
 function catalog_shop_product(int $id): ?array
 {
     $statement = db()->prepare(
-        'SELECT p.id, p.category_id, p.sku, p.barcode, p.name, p.description, p.unit,
+        'SELECT p.id, p.category_id, p.sku, p.barcode, p.name, p.description, p.image_path, p.unit,
                 p.selling_price, c.name AS category_name, c.slug AS category_slug,
                 COALESCE(i.quantity, 0) AS quantity
          FROM products p
@@ -243,7 +243,90 @@ function catalog_product_count(string $search = '', int $categoryId = 0, bool $i
     return (int) $statement->fetchColumn();
 }
 
-function catalog_save_staff_product(array $input): int
+function catalog_store_product_image(?array $upload): ?string
+{
+    if ($upload === null) {
+        return null;
+    }
+
+    $error = $upload['error'] ?? null;
+    if (!is_int($error)) {
+        throw new InvalidArgumentException('Choose a valid product image.');
+    }
+    if ($error === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    if ($error !== UPLOAD_ERR_OK) {
+        if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            throw new InvalidArgumentException('The product image exceeds the upload size limit.');
+        }
+        if ($error === UPLOAD_ERR_PARTIAL) {
+            throw new InvalidArgumentException('The product image upload was interrupted. Try again.');
+        }
+        throw new RuntimeException('The product image could not be uploaded.');
+    }
+
+    $temporaryPath = $upload['tmp_name'] ?? null;
+    if (!is_string($temporaryPath) || !is_uploaded_file($temporaryPath)) {
+        throw new InvalidArgumentException('Choose a valid product image upload.');
+    }
+
+    $size = filesize($temporaryPath);
+    if ($size === false || $size < 1 || $size > 5 * 1024 * 1024) {
+        throw new InvalidArgumentException('Product images must be 5 MB or smaller.');
+    }
+
+    $allowedImages = [
+        'image/jpeg' => ['extension' => 'jpg', 'type' => IMAGETYPE_JPEG],
+        'image/png' => ['extension' => 'png', 'type' => IMAGETYPE_PNG],
+        'image/webp' => ['extension' => 'webp', 'type' => IMAGETYPE_WEBP],
+    ];
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($temporaryPath);
+    $imageInfo = @getimagesize($temporaryPath);
+    if (!is_string($mime) || !isset($allowedImages[$mime]) || !is_array($imageInfo)
+        || ($imageInfo[2] ?? null) !== $allowedImages[$mime]['type']) {
+        throw new InvalidArgumentException('Use a valid JPG, PNG, or WebP product image.');
+    }
+    $width = (int) ($imageInfo[0] ?? 0);
+    $height = (int) ($imageInfo[1] ?? 0);
+    if ($width < 1 || $height < 1 || $width > 10000 || $height > 10000 || $width * $height > 40000000) {
+        throw new InvalidArgumentException('The product image dimensions are too large.');
+    }
+
+    $directory = dirname(__DIR__) . '/uploads/products';
+    if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
+        throw new RuntimeException('The product image directory could not be created.');
+    }
+
+    $fileName = bin2hex(random_bytes(16)) . '.' . $allowedImages[$mime]['extension'];
+    if (!move_uploaded_file($temporaryPath, $directory . '/' . $fileName)) {
+        throw new RuntimeException('The product image could not be stored.');
+    }
+
+    return '/uploads/products/' . $fileName;
+}
+
+function catalog_delete_product_image(?string $imagePath): void
+{
+    if ($imagePath === null || !preg_match('~\A/uploads/products/[a-f0-9]{32}\.(?:jpg|png|webp)\z~', $imagePath)) {
+        return;
+    }
+
+    $filePath = dirname(__DIR__) . $imagePath;
+    if (is_file($filePath) && !unlink($filePath)) {
+        error_log('RCS product image cleanup failed: ' . $filePath);
+    }
+}
+
+function catalog_product_image_url(mixed $imagePath): ?string
+{
+    return is_string($imagePath)
+        && preg_match('~\A/uploads/products/[a-f0-9]{32}\.(?:jpg|png|webp)\z~', $imagePath)
+        ? $imagePath
+        : null;
+}
+
+function catalog_save_staff_product(array $input, ?array $imageUpload = null): int
 {
     $rawId = $input['product_id'] ?? '0';
     if (!is_string($rawId) && !is_int($rawId)) {
@@ -268,7 +351,7 @@ function catalog_save_staff_product(array $input): int
         $input['reorder_level'] = '0';
     }
 
-    return catalog_save_product($input);
+    return catalog_save_product($input, $imageUpload);
 }
 
 function catalog_normalize_price(mixed $value, string $label): string
@@ -282,7 +365,7 @@ function catalog_normalize_price(mixed $value, string $label): string
     return $whole . '.' . str_pad($fraction, 2, '0');
 }
 
-function catalog_save_product(array $input): int
+function catalog_save_product(array $input, ?array $imageUpload = null): int
 {
     $id = filter_var($input['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) ?: 0;
     $categoryId = filter_var($input['category_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
@@ -336,47 +419,74 @@ function catalog_save_product(array $input): int
         }
     }
 
+    $removeImageRaw = $input['remove_image'] ?? '';
+    if (!is_string($removeImageRaw) && !is_int($removeImageRaw)) {
+        throw new InvalidArgumentException('Choose a valid product image action.');
+    }
+    if (!in_array((string) $removeImageRaw, ['', '0', '1'], true)) {
+        throw new InvalidArgumentException('Choose a valid product image action.');
+    }
+    $removeImage = (string) $removeImageRaw === '1';
+    $uploadedImagePath = catalog_store_product_image($imageUpload);
+    if ($removeImage && $uploadedImagePath !== null) {
+        catalog_delete_product_image($uploadedImagePath);
+        throw new InvalidArgumentException('Choose either a new image or remove the current image, not both.');
+    }
+    $previousImagePath = $current['image_path'] ?? null;
+    $imagePath = $uploadedImagePath ?? ($removeImage ? null : $previousImagePath);
+
     $params = [
         'category_id' => $categoryId,
         'sku' => $sku,
         'barcode' => $barcode !== '' ? $barcode : null,
         'name' => $name,
         'description' => $description !== '' ? $description : null,
+        'image_path' => $imagePath,
         'unit' => $unit,
         'cost_price' => $costPrice,
         'selling_price' => $sellingPrice,
         'reorder_level' => (int) $reorderRaw,
     ];
 
-    if ($id > 0) {
-        $statement = db()->prepare(
-            'UPDATE products SET category_id = :category_id, sku = :sku, barcode = :barcode,
-             name = :name, description = :description, unit = :unit, cost_price = :cost_price,
-             selling_price = :selling_price, reorder_level = :reorder_level WHERE id = :id'
-        );
-        $statement->execute($params + ['id' => $id]);
-        return $id;
-    }
-
-    $pdo = db();
-    $pdo->beginTransaction();
     try {
-        $statement = $pdo->prepare(
-            'INSERT INTO products (category_id, sku, barcode, name, description, unit, cost_price, selling_price, reorder_level)
-             VALUES (:category_id, :sku, :barcode, :name, :description, :unit, :cost_price, :selling_price, :reorder_level)'
-        );
-        $statement->execute($params);
-        $productId = (int) $pdo->lastInsertId();
-        $inventory = $pdo->prepare('INSERT INTO inventory (product_id, quantity) VALUES (:product_id, 0)');
-        $inventory->execute(['product_id' => $productId]);
-        $pdo->commit();
-        return $productId;
-    } catch (Throwable $error) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
+        if ($id > 0) {
+            $statement = db()->prepare(
+                'UPDATE products SET category_id = :category_id, sku = :sku, barcode = :barcode,
+                 name = :name, description = :description, image_path = :image_path, unit = :unit,
+                 cost_price = :cost_price, selling_price = :selling_price, reorder_level = :reorder_level
+                 WHERE id = :id'
+            );
+            $statement->execute($params + ['id' => $id]);
+            $productId = $id;
+        } else {
+            $pdo = db();
+            $pdo->beginTransaction();
+            try {
+                $statement = $pdo->prepare(
+                    'INSERT INTO products (category_id, sku, barcode, name, description, image_path, unit, cost_price, selling_price, reorder_level)
+                     VALUES (:category_id, :sku, :barcode, :name, :description, :image_path, :unit, :cost_price, :selling_price, :reorder_level)'
+                );
+                $statement->execute($params);
+                $productId = (int) $pdo->lastInsertId();
+                $inventory = $pdo->prepare('INSERT INTO inventory (product_id, quantity) VALUES (:product_id, 0)');
+                $inventory->execute(['product_id' => $productId]);
+                $pdo->commit();
+            } catch (Throwable $error) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $error;
+            }
         }
+    } catch (Throwable $error) {
+        catalog_delete_product_image($uploadedImagePath);
         throw $error;
     }
+
+    if ($previousImagePath !== $imagePath) {
+        catalog_delete_product_image(is_string($previousImagePath) ? $previousImagePath : null);
+    }
+    return $productId;
 }
 
 function catalog_set_product_archived(int $id, bool $archived): void

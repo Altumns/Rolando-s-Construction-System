@@ -30,6 +30,8 @@ $serverLog = tempnam(sys_get_temp_dir(), 'rcs-stage2-server-');
 $server = null;
 $userIds = [];
 $productIds = [];
+$storeSettingsSnapshot = [];
+$storeSettingsSnapshotCaptured = false;
 $passed = 0;
 ob_start();
 
@@ -175,20 +177,20 @@ try {
         $homepage['status'] === 200
             && str_contains($homepage['body'], 'Dependable Construction Supplies for Every Build')
             && str_contains($homepage['body'], 'id="items"')
-            && str_contains($homepage['body'], 'id="certs"'),
+            && str_contains($homepage['body'], 'id="product-info"'),
         'public homepage renders the new landing page'
     );
     check(
-        str_contains($homepage['body'], 'href="/login">View all products')
-            && !str_contains($homepage['body'], 'Track order')
-            && !str_contains($homepage['body'], 'Track an order')
-            && !str_contains($homepage['body'], '>Cart<')
+        str_contains($homepage['body'], 'href="/shop/products"')
+            && str_contains($homepage['body'], 'href="/shop/track"')
+            && str_contains($homepage['body'], 'Featured items')
+            && !str_contains($homepage['body'], '[ITEM NAME')
             && str_contains($homepage['body'], '/assets/css/homepage.css')
             && str_contains($homepage['body'], '/assets/js/homepage.js'),
-        'homepage omits shop shortcuts and sends product browsing to sign in'
+        'homepage shows featured products and the shop navigation'
     );
     $shopHomepage = request('/shop', $cookieGuest);
-    check($shopHomepage['status'] === 303 && location_path($shopHomepage['location']) === '/login', 'guest must sign in before accessing the shop');
+    check($shopHomepage['status'] === 200, 'guest can browse the public shop');
 
     $response = request('/owner/dashboard', $cookieStaff);
     check($response['status'] === 303 && location_path($response['location']) === '/login', 'direct owner route requires authentication');
@@ -298,6 +300,51 @@ try {
     ]);
     check($ownerSignedIn['status'] === 303 && location_path($ownerSignedIn['location']) === '/owner/dashboard', 'owner can sign in by email');
     check(session_id_from_jar($cookieOwner) !== $ownerSessionBefore, 'owner session ID is regenerated');
+    $settingsKeys = ['store_name', 'store_phone', 'store_address', 'receipt_footer', 'vat_rate'];
+    $settingsSnapshotStmt = $pdo->prepare(
+        'SELECT setting_key, setting_value, description FROM settings WHERE setting_key IN (?, ?, ?, ?, ?)'
+    );
+    $settingsSnapshotStmt->execute($settingsKeys);
+    $storeSettingsSnapshot = $settingsSnapshotStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    $storeSettingsSnapshotCaptured = true;
+    $storeSettingsValues = [
+        'store_name' => 'Rolando Construction Supply',
+        'store_phone' => '',
+        'store_address' => '',
+        'receipt_footer' => '',
+        'vat_rate' => '12',
+    ];
+    foreach ($storeSettingsSnapshot as $setting) {
+        $storeSettingsValues[$setting['setting_key']] = $setting['setting_value'];
+    }
+    $storeSettingsValues['store_phone'] = '+63 917 555 0142';
+    $settingsPage = request('/owner/settings', $cookieOwner);
+    $settingsSave = request('/owner/settings/save', $cookieOwner, 'POST', [
+        'csrf_token' => token_from($settingsPage['body']),
+        ...$storeSettingsValues,
+    ]);
+    $homepageWithStorePhone = request('/', $cookieOwner);
+    check(
+        $settingsSave['status'] === 303
+            && str_contains($homepageWithStorePhone['body'], 'href="tel:+639175550142"')
+            && str_contains($homepageWithStorePhone['body'], '+63 917 555 0142'),
+        'owner store settings update the callable homepage counter number'
+    );
+    $restoreSetting = $pdo->prepare(
+        'INSERT INTO settings (setting_key, setting_value, description) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), description = VALUES(description)'
+    );
+    foreach ($storeSettingsSnapshot as $setting) {
+        $restoreSetting->execute([$setting['setting_key'], $setting['setting_value'], $setting['description']]);
+    }
+    $existingSettingKeys = array_column($storeSettingsSnapshot, 'setting_key');
+    $removeNewSetting = $pdo->prepare('DELETE FROM settings WHERE setting_key = ?');
+    foreach ($settingsKeys as $settingKey) {
+        if (!in_array($settingKey, $existingSettingKeys, true)) {
+            $removeNewSetting->execute([$settingKey]);
+        }
+    }
+    $storeSettingsSnapshotCaptured = false;
     check(request('/owner/dashboard', $cookieOwner)['status'] === 200, 'owner can access owner routes');
     check(request('/staff/dashboard', $cookieOwner)['status'] === 200, 'owner can access staff routes');
 
@@ -308,14 +355,26 @@ try {
         'username' => $customerUsername,
         'password' => 'CustomerTestPassword!2026',
     ]);
-    check($customerSignedIn['status'] === 303 && location_path($customerSignedIn['location']) === '/shop', 'customer can sign in and is sent to the shop');
+    check($customerSignedIn['status'] === 303 && location_path($customerSignedIn['location']) === '/', 'customer can sign in and is sent to the public homepage');
     check(session_id_from_jar($cookieCustomer) !== $oldCustomerSessionId, 'customer session ID is regenerated after login');
     check(request('/shop', $cookieCustomer)['status'] === 200, 'signed-in customer can open the shop');
-    check(str_contains(request('/shop', $cookieCustomer)['body'], 'Sign Out'), 'signed-in customer has a sign-out control');
+    check(str_contains(request('/shop', $cookieCustomer)['body'], 'Sign out'), 'signed-in customer has a sign-out control');
+    $customerHomepage = request('/', $cookieCustomer);
+    check(
+        $customerHomepage['status'] === 200
+            && str_contains($customerHomepage['body'], 'Dependable Construction Supplies for Every Build')
+            && str_contains($customerHomepage['body'], 'Supplies for every stage of your build')
+            && str_contains($customerHomepage['body'], 'Sign out')
+            && str_contains($customerHomepage['body'], 'class="shop-header"')
+            && str_contains($customerHomepage['body'], 'class="shop-tab-navigation"')
+            && str_contains($customerHomepage['body'], '/assets/css/customer.css')
+            && !str_contains($customerHomepage['body'], 'class="public-home-header"'),
+        'signed-in customers see the public homepage with customer navigation'
+    );
     $customerStaffAccess = request('/staff/dashboard', $cookieCustomer);
-    check($customerStaffAccess['status'] === 303 && location_path($customerStaffAccess['location']) === '/shop', 'customer cannot access staff routes');
+    check($customerStaffAccess['status'] === 303 && location_path($customerStaffAccess['location']) === '/', 'customer cannot access staff routes');
     $customerOwnerAccess = request('/owner/dashboard', $cookieCustomer);
-    check($customerOwnerAccess['status'] === 303 && location_path($customerOwnerAccess['location']) === '/shop', 'customer cannot access owner routes');
+    check($customerOwnerAccess['status'] === 303 && location_path($customerOwnerAccess['location']) === '/', 'customer cannot access owner routes');
 
     $ownerPage = request('/owner/dashboard', $cookieOwner);
     $logout = request('/logout', $cookieOwner, 'POST', ['csrf_token' => token_from($ownerPage['body'])]);
@@ -356,6 +415,23 @@ try {
         $delete = $pdo->prepare('DELETE FROM users WHERE id = ?');
         foreach ($userIds as $id) {
             $delete->execute([$id]);
+        }
+        if ($storeSettingsSnapshotCaptured) {
+            $settingKeys = ['store_name', 'store_phone', 'store_address', 'receipt_footer', 'vat_rate'];
+            $restoreSetting = $pdo->prepare(
+                'INSERT INTO settings (setting_key, setting_value, description) VALUES (?, ?, ?)
+                 ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), description = VALUES(description)'
+            );
+            foreach ($storeSettingsSnapshot as $setting) {
+                $restoreSetting->execute([$setting['setting_key'], $setting['setting_value'], $setting['description']]);
+            }
+            $existingSettingKeys = array_column($storeSettingsSnapshot, 'setting_key');
+            $removeNewSetting = $pdo->prepare('DELETE FROM settings WHERE setting_key = ?');
+            foreach ($settingKeys as $settingKey) {
+                if (!in_array($settingKey, $existingSettingKeys, true)) {
+                    $removeNewSetting->execute([$settingKey]);
+                }
+            }
         }
     }
     if ($productIds !== []) {

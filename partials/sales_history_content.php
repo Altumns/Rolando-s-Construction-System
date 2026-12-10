@@ -7,7 +7,7 @@ $filterQuery = http_build_query(array_filter([
 <div class="flex-1 flex flex-col min-w-0">
   <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4">
     <div><h1 class="font-headline text-headline-lg text-on-surface">Sales History</h1><p class="font-body text-body-md text-on-surface-muted">Completed and voided counter sales</p></div>
-    <a href="/staff/pos" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg rounded"><span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span>Open POS</a>
+    <a href="<?= current_user()['role'] === 'owner' ? '/owner/pos' : '/staff/pos' ?>" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg rounded"><span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span>Open POS</a>
   </header>
   <main class="p-6 flex-1 flex flex-col gap-5">
     <form action="<?= current_user()['role'] === 'owner' ? '/owner/sales' : '/staff/sales' ?>" method="get" class="bg-surface border border-border rounded-md p-4 flex flex-wrap items-end gap-3">

@@ -26,6 +26,35 @@ function shop_cart_count(): int
     return array_sum(shop_cart_state());
 }
 
+function shop_cart_json_response(array $payload, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($payload, JSON_THROW_ON_ERROR);
+    exit;
+}
+
+function shop_cart_return_path(mixed $rawReturnTo): string
+{
+    if (!is_string($rawReturnTo) || strlen($rawReturnTo) > 2048 || preg_match('/[\x00-\x20\x7f]/', $rawReturnTo)) {
+        return '/shop/products';
+    }
+
+    $parts = parse_url($rawReturnTo);
+    if (!is_array($parts)
+        || isset($parts['scheme'])
+        || isset($parts['host'])
+        || isset($parts['user'])
+        || isset($parts['pass'])
+        || isset($parts['fragment'])
+        || !in_array($parts['path'] ?? '', ['/shop/products', '/shop/product'], true)) {
+        return '/shop/products';
+    }
+
+    return $parts['path'] . (isset($parts['query']) && $parts['query'] !== '' ? '?' . $parts['query'] : '');
+}
+
 function shop_cart_add(int $productId, mixed $rawQuantity): void
 {
     $quantity = filter_var($rawQuantity, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
@@ -93,7 +122,7 @@ function shop_cart_contents(): array
         $params['product_' . $index] = $productId;
     }
     $statement = db()->prepare(
-        'SELECT p.id, p.sku, p.name, p.description, p.unit, p.selling_price,
+        'SELECT p.id, p.sku, p.name, p.description, p.image_path, p.unit, p.selling_price,
                 c.name AS category_name, COALESCE(i.quantity, 0) AS quantity
          FROM products p
          INNER JOIN categories c ON c.id = p.category_id AND c.is_active = 1

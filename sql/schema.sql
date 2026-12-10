@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS products (
   barcode VARCHAR(64) NULL,
   name VARCHAR(180) NOT NULL,
   description TEXT NULL,
+  image_path VARCHAR(255) NULL,
   unit VARCHAR(40) NOT NULL DEFAULT 'piece',
   cost_price DECIMAL(13,2) NOT NULL DEFAULT 0.00 COMMENT 'VAT-exclusive cost in Philippine Peso.',
   selling_price DECIMAL(13,2) NOT NULL COMMENT 'VAT-exclusive selling price in Philippine Peso.',

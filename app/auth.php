@@ -11,6 +11,7 @@ function user_home_path(array $user): string
     return match ($user['role'] ?? '') {
         'owner' => '/owner/dashboard',
         'staff' => '/staff/dashboard',
+        'customer' => '/',
         default => '/shop',
     };
 }

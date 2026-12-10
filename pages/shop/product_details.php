@@ -4,13 +4,14 @@ $pageTitle = $product['name'] . ' — Rolando Construction Supply';
 $bodyClass = 'public-homepage-page min-h-screen flex flex-col';
 $quantity = (int) $product['quantity'];
 $priceCents = (int) round((float) $product['selling_price'] * 100);
+$productImagePath = catalog_product_image_url($product['image_path'] ?? null);
 $storeSettings = portal_settings_get();
 $storePhone = trim((string) ($storeSettings['store_phone'] ?? '')) ?: '(02) 8452-9100';
 $storePhoneHref = preg_replace('/[^0-9+]/', '', $storePhone) ?: '0284529100';
 ?>
 <!-- RCS:SHOP_HEADER -->
 
-<main class="public-home-container flex-1" style="padding-top: 24px; padding-bottom: 48px;">
+<main class="customer-page-container">
   <a href="/shop/products" class="public-home-button public-home-button--outline" style="display: inline-flex; align-items: center; gap: 8px; margin-bottom: 24px; min-height: 44px;">
     <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
     <span>Back to all products</span>
@@ -20,8 +21,12 @@ $storePhoneHref = preg_replace('/[^0-9+]/', '', $storePhone) ?: '0284529100';
     <div style="display: grid; grid-template-columns: 1fr; gap: 0;">
       <!-- Product Image -->
       <div class="lg:col-span-5 bg-surface-subtle border-b border-border" style="background: var(--rcs-surface-subtle); border-bottom: 1px solid var(--rcs-border); position: relative;">
-        <div class="w-full h-72 sm:h-96 product-art product-art--blocks" role="img" aria-label="<?= h($product['category_name']) ?>" style="width: 100%; height: 288px; display: flex; align-items: center; justify-content: center; position: relative;">
-          <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 64px; color: var(--rcs-on-primary-container);">inventory_2</span>
+        <div class="w-full h-72 sm:h-96 product-art product-art--blocks" style="width: 100%; height: 288px; display: flex; align-items: center; justify-content: center; position: relative;">
+          <?php if ($productImagePath !== null): ?>
+            <img src="<?= h($productImagePath) ?>" alt="<?= h($product['name']) ?>" width="1200" height="900" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;">
+          <?php else: ?>
+            <span class="material-symbols-outlined" aria-hidden="true" style="font-size: 64px; color: var(--rcs-on-primary-container);">inventory_2</span>
+          <?php endif; ?>
           <?php if ($quantity === 0): ?>
             <div style="position: absolute; inset: 0; background: rgba(17, 28, 51, 0.6); display: flex; align-items: center; justify-content: center; z-index: 2;">
               <div style="background: var(--rcs-error-container); color: var(--rcs-on-error-container); border: 3px solid var(--rcs-error); border-radius: var(--rcs-radius-lg); padding: 16px 32px; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 32px rgb(0 0 0 / 0.4);">
@@ -36,7 +41,7 @@ $storePhoneHref = preg_replace('/[^0-9+]/', '', $storePhone) ?: '0284529100';
       <div class="lg:col-span-7 p-6 lg:p-8" style="padding: 24px;">
         <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;">
           <span style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--rcs-primary-tint); border: 1px solid var(--rcs-primary-container); border-radius: var(--rcs-radius-full); font: 700 12px/1.4 var(--font-body); color: var(--rcs-primary);"><?= h($product['category_name']) ?> · SKU: <?= h($product['sku']) ?></span>
-          <h1 style="margin: 0; font: 700 clamp(32px, 4vw, 44px)/1.12 var(--font-heading); letter-spacing: -0.04em; color: var(--rcs-text); text-wrap: balance;"><?= h($product['name']) ?></h1>
+          <h1 class="customer-product-title"><?= h($product['name']) ?></h1>
           <p style="margin: 0; font: 500 16px/1.5 var(--font-body); color: <?= $quantity > 0 ? 'var(--rcs-text)' : 'var(--rcs-error)' ?>;"><?= $quantity > 0 ? number_format($quantity) . ' ' . h($product['unit']) . ' available' : 'Currently out of stock' ?></p>
         </div>
 
@@ -47,8 +52,9 @@ $storePhoneHref = preg_replace('/[^0-9+]/', '', $storePhone) ?: '0284529100';
 
         <p style="font: 500 16px/1.7 var(--font-body); color: var(--rcs-text); margin-bottom: 24px;"><?= h($product['description'] ?: 'Ask our team for more product information.') ?></p>
 
-        <form action="/shop/cart/add" method="post" style="display: flex; flex-direction: column; gap: 12px;">
+        <form action="/shop/cart/add" method="post" data-backend-form data-cart-add style="display: flex; flex-direction: column; gap: 12px;">
           <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
+          <input type="hidden" name="return_to" value="<?= h($shopCartReturnTo) ?>">
           <label for="qty-input" style="font: 700 16px/1.4 var(--font-body); color: var(--rcs-text);">Quantity (<?= h($product['unit']) ?>)</label>
           <?php if ($quantity > 0): ?>
             <div style="display: flex; flex-direction: column; gap: 10px;">

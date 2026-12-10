@@ -10,10 +10,12 @@ $total = shop_format_money(((int) ($cart['subtotal_cents'] ?? 0)) + $vatCents);
 ?>
 <!-- RCS:SHOP_HEADER -->
 
-<main class="public-home-container flex-1" style="padding-top: 24px; padding-bottom: 48px; max-width: 720px;">
-  <header style="margin-bottom: 24px;">
-    <h1 style="margin: 0; font: 700 clamp(32px, 4vw, 44px)/1.12 var(--font-heading); letter-spacing: -0.04em; color: var(--rcs-text);">Checkout</h1>
-    <p style="margin: 8px 0 0; font: 500 16px/1.5 var(--font-body); color: var(--rcs-text-muted);">Offline payment only — pay at the counter or on delivery. Stock is reserved when you place the order.</p>
+<main class="customer-page-container">
+  <div class="customer-content-column">
+  <header class="customer-page-heading">
+    <p class="public-home-eyebrow">Review your order</p>
+    <h1>Checkout</h1>
+    <p>Offline payment only — pay at the counter or on delivery. Stock is reserved when you place the order.</p>
   </header>
 
   <!-- RCS:NOTICE -->
@@ -93,6 +95,7 @@ $total = shop_format_money(((int) ($cart['subtotal_cents'] ?? 0)) + $vatCents);
       </button>
     </form>
   <?php endif; ?>
+  </div>
 </main>
 
 <!-- RCS:SHOP_FOOTER -->

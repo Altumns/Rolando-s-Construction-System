@@ -14,7 +14,7 @@ echo <<<'PAGE'
     </a>
   </header>
   <main class="p-8 max-w-4xl w-full flex flex-col gap-gutter-lg">
-    <form action="/owner/products/save" method="post" class="bg-surface border border-border rounded-xl p-6 flex flex-col gap-6" data-backend-form>
+    <form action="/owner/products/save" method="post" enctype="multipart/form-data" class="bg-surface border border-border rounded-xl p-6 flex flex-col gap-6" data-backend-form>
       <input type="hidden" name="product_id" value="<!-- RCS:PRODUCT_ID -->">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <label class="flex flex-col gap-1.5">
@@ -53,7 +53,13 @@ echo <<<'PAGE'
           <span class="font-label text-label-md text-on-surface">Description (Optional)</span>
           <textarea name="description" rows="4" maxlength="60000" class="w-full px-3.5 py-2.5 bg-surface border border-border-strong rounded text-body-md text-on-surface focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"><!-- RCS:PRODUCT_DESCRIPTION --></textarea>
         </label>
+        <label class="flex flex-col gap-1.5 md:col-span-2">
+          <span class="font-label text-label-md text-on-surface">Product Image (Optional)</span>
+          <input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="min-h-[44px] w-full px-3.5 py-2.5 bg-surface border border-border-strong rounded text-body-md text-on-surface">
+          <span class="font-body text-body-sm text-on-surface-muted">JPG, PNG, or WebP; up to 5 MB.</span>
+        </label>
       </div>
+      <!-- RCS:PRODUCT_IMAGE_PREVIEW -->
       <div class="p-4 rounded-xl bg-primary-tint border border-primary-container flex items-center justify-between gap-4">
         <div>
           <p class="font-label text-label-md text-on-primary-container">Current Stock</p>

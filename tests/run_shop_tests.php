@@ -23,6 +23,9 @@ $server = null;
 $serverLog = tempnam(sys_get_temp_dir(), 'rcs-shop-server-');
 $cookieStaff = tempnam(sys_get_temp_dir(), 'rcs-shop-staff-');
 $cookieCustomer = tempnam(sys_get_temp_dir(), 'rcs-shop-customer-');
+$cookieOwner = tempnam(sys_get_temp_dir(), 'rcs-shop-owner-');
+$testImage = null;
+$testBadImage = null;
 $portSocket = stream_socket_server('tcp://127.0.0.1:0', $errno, $errorMessage);
 if ($portSocket === false) {
     throw new RuntimeException('Could not reserve a local test port: ' . $errorMessage);
@@ -43,7 +46,7 @@ function shop_test_check(bool $condition, string $message): void
     echo 'PASS: ' . $message . PHP_EOL;
 }
 
-function shop_test_request(string $path, string $cookieJar, string $method = 'GET', array $data = []): array
+function shop_test_request(string $path, string $cookieJar, string $method = 'GET', array $data = [], array $headers = []): array
 {
     global $port;
     $curl = curl_init('http://127.0.0.1:' . $port . $path);
@@ -56,8 +59,12 @@ function shop_test_request(string $path, string $cookieJar, string $method = 'GE
         CURLOPT_TIMEOUT => 10,
         CURLOPT_CUSTOMREQUEST => $method,
     ]);
+    if ($headers !== []) {
+        curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
+    }
     if ($method === 'POST') {
-        curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($data));
+        $hasFile = count(array_filter($data, static fn(mixed $value): bool => $value instanceof CURLFile)) > 0;
+        curl_setopt($curl, CURLOPT_POSTFIELDS, $hasFile ? $data : http_build_query($data));
     }
     $raw = curl_exec($curl);
     if ($raw === false) {
@@ -98,9 +105,13 @@ function shop_test_login(string $username, string $cookieJar): array
 
 function shop_test_cleanup(PDO $pdo, string $tag): void
 {
-    $skus = $pdo->prepare('SELECT id FROM products WHERE sku LIKE :prefix');
+    $skus = $pdo->prepare('SELECT id, image_path FROM products WHERE sku LIKE :prefix');
     $skus->execute(['prefix' => 'SHOP-' . $tag . '-%']);
-    $productIds = array_map('intval', $skus->fetchAll(PDO::FETCH_COLUMN));
+    $products = $skus->fetchAll();
+    $productIds = array_map(static fn(array $product): int => (int) $product['id'], $products);
+    foreach ($products as $product) {
+        catalog_delete_product_image(is_string($product['image_path']) ? $product['image_path'] : null);
+    }
     if ($productIds !== []) {
         $in = implode(',', $productIds);
         $pdo->exec('DELETE FROM inventory_history WHERE product_id IN (' . $in . ')');
@@ -179,16 +190,14 @@ try {
         throw new RuntimeException('Temporary shop test server did not start.');
     }
 
-    $guestShopPaths = [
-        '/shop',
-        '/shop/products',
-        '/shop/product?id=' . $productA,
-        '/shop/cart',
-        '/shop/checkout',
-        '/shop/track',
-        '/shop/orders',
-        '/?screen=shopping_cart_shop_cart',
-    ];
+    $publicShopPaths = ['/shop', '/shop/products', '/shop/product?id=' . $productA, '/shop/track'];
+    $publicShopAvailable = true;
+    foreach ($publicShopPaths as $path) {
+        $response = shop_test_request($path, $cookieCustomer);
+        $publicShopAvailable = $publicShopAvailable && $response['status'] === 200;
+    }
+    shop_test_check($publicShopAvailable, 'guest can browse public shop pages');
+    $guestShopPaths = ['/shop/cart', '/shop/checkout', '/shop/orders', '/?screen=shopping_cart_shop_cart'];
     $guestShopBlocked = true;
     foreach ($guestShopPaths as $path) {
         $response = shop_test_request($path, $cookieCustomer);
@@ -196,7 +205,7 @@ try {
             && $response['status'] === 303
             && parse_url($response['location'], PHP_URL_PATH) === '/login';
     }
-    shop_test_check($guestShopBlocked, 'guest cannot access shop routes or override the route screen');
+    shop_test_check($guestShopBlocked, 'guest cannot access protected shop routes or override the route screen');
     $guestCartPost = shop_test_request('/shop/cart/add', $cookieCustomer, 'POST', [
         'product_id' => (string) $productA,
         'quantity' => '1',
@@ -212,6 +221,17 @@ try {
     shop_test_check($staffListings['status'] === 200 && str_contains($staffListings['body'], 'Shop Test Available ' . $tag), 'staff product listings show live catalog products');
     shop_test_check(!str_contains($staffListings['body'], 'Cost Price') && !str_contains($staffListings['body'], 'cost_price'), 'staff listing does not expose product cost');
     $newListingPage = shop_test_request('/staff/products/new', $cookieStaff);
+    shop_test_check(
+        str_contains($newListingPage['body'], 'enctype="multipart/form-data"')
+            && str_contains($newListingPage['body'], 'name="image"')
+            && str_contains($newListingPage['body'], 'image/webp'),
+        'staff product form accepts supported product images'
+    );
+    $testImage = tempnam(sys_get_temp_dir(), 'rcs-shop-image-');
+    $pngData = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l+YAAAAASUVORK5CYII=', true);
+    if ($testImage === false || $pngData === false || file_put_contents($testImage, $pngData) === false) {
+        throw new RuntimeException('Could not prepare the product image test fixture.');
+    }
     $newListing = shop_test_request('/staff/products/save', $cookieStaff, 'POST', [
         'csrf_token' => shop_test_token($newListingPage['body']),
         'product_id' => '0',
@@ -223,10 +243,40 @@ try {
         'cost_price' => '999999.99',
         'reorder_level' => '999',
         'description' => 'Created by staff listing test',
+        'image' => new CURLFile($testImage, 'image/png', 'product.png'),
     ]);
     shop_test_check($newListing['status'] === 303 && parse_url($newListing['location'], PHP_URL_PATH) === '/staff/products', 'staff can create a product listing');
     $staffProduct = catalog_product((int) $pdo->query("SELECT id FROM products WHERE sku = 'SHOP-" . $tag . "-C'")->fetchColumn());
     shop_test_check($staffProduct !== null && $staffProduct['cost_price'] === '0.00' && (int) $staffProduct['reorder_level'] === 0 && (int) $staffProduct['quantity'] === 0, 'staff-created listing cannot set cost, reorder threshold, or inventory');
+    $staffProductImage = $staffProduct !== null ? catalog_product_image_url($staffProduct['image_path'] ?? null) : null;
+    shop_test_check(
+        $newListing['status'] === 303
+            && $staffProductImage !== null
+            && is_file(dirname(__DIR__) . $staffProductImage),
+        'staff can upload and save a product image'
+    );
+    $testBadImage = tempnam(sys_get_temp_dir(), 'rcs-shop-invalid-image-');
+    if ($testBadImage === false || file_put_contents($testBadImage, 'not an image') === false) {
+        throw new RuntimeException('Could not prepare the invalid image test fixture.');
+    }
+    $staffImageEditPage = shop_test_request('/staff/products/edit?id=' . (int) $staffProduct['id'], $cookieStaff);
+    $invalidImageSave = shop_test_request('/staff/products/save', $cookieStaff, 'POST', [
+        'csrf_token' => shop_test_token($staffImageEditPage['body']),
+        'product_id' => (string) $staffProduct['id'],
+        'category_id' => (string) $categoryId,
+        'sku' => 'SHOP-' . $tag . '-C',
+        'name' => 'Shop Test Staff Created ' . $tag,
+        'unit' => 'box',
+        'selling_price' => '3.75',
+        'description' => 'Created by staff listing test',
+        'image' => new CURLFile($testBadImage, 'image/jpeg', 'not-an-image.jpg'),
+    ]);
+    $unchangedStaffProduct = catalog_product((int) $staffProduct['id']);
+    shop_test_check(
+        $invalidImageSave['status'] === 303
+            && ($unchangedStaffProduct['image_path'] ?? null) === $staffProductImage,
+        'invalid image uploads are rejected without replacing the saved image'
+    );
     $editPage = shop_test_request('/staff/products/edit?id=' . $productA, $cookieStaff);
     $editListing = shop_test_request('/staff/products/save', $cookieStaff, 'POST', [
         'csrf_token' => shop_test_token($editPage['body']),
@@ -246,24 +296,175 @@ try {
     $ownerRoute = shop_test_request('/owner/stock-in', $cookieStaff);
     shop_test_check($ownerRoute['status'] === 303 && parse_url($ownerRoute['location'], PHP_URL_PATH) === '/staff/dashboard', 'staff cannot access owner-only stock operations');
 
+    $ownerLogin = shop_test_login($ownerUsername, $cookieOwner);
+    $ownerEditPage = shop_test_request('/owner/products/edit?id=' . $productA, $cookieOwner);
+    $ownerImageSave = shop_test_request('/owner/products/save', $cookieOwner, 'POST', [
+        'csrf_token' => shop_test_token($ownerEditPage['body']),
+        'product_id' => (string) $productA,
+        'category_id' => (string) $categoryId,
+        'sku' => 'SHOP-' . $tag . '-A',
+        'name' => 'Shop Test Updated ' . $tag,
+        'unit' => 'piece',
+        'cost_price' => '1.25',
+        'selling_price' => '2.75',
+        'reorder_level' => '2',
+        'description' => 'Updated by staff listing test',
+        'image' => new CURLFile($testImage, 'image/png', 'owner-product.png'),
+    ]);
+    $ownerUpdatedProduct = catalog_product($productA);
+    $ownerProductImage = $ownerUpdatedProduct !== null
+        ? catalog_product_image_url($ownerUpdatedProduct['image_path'] ?? null)
+        : null;
+    shop_test_check(
+        $ownerLogin['status'] === 303
+            && str_contains($ownerEditPage['body'], 'name="image"')
+            && $ownerImageSave['status'] === 303
+            && $ownerProductImage !== null
+            && is_file(dirname(__DIR__) . $ownerProductImage),
+        'owner can upload and save a product image'
+    );
+
+    $customerLogin = shop_test_login($customerUsername, $cookieCustomer);
+    shop_test_check($customerLogin['status'] === 303 && parse_url($customerLogin['location'], PHP_URL_PATH) === '/', 'customer can sign in to the public homepage');
+    $imageCatalog = shop_test_request('/shop/products?q=' . rawurlencode('SHOP-' . $tag . '-C'), $cookieCustomer);
+    $imageDetail = shop_test_request('/shop/product?id=' . (int) ($staffProduct['id'] ?? 0), $cookieCustomer);
+    $ownerImageCatalog = shop_test_request('/shop/products?q=' . rawurlencode('SHOP-' . $tag . '-A'), $cookieCustomer);
+    $ownerImageDetail = shop_test_request('/shop/product?id=' . $productA, $cookieCustomer);
+    shop_test_check(
+        $staffProductImage !== null
+            && str_contains($imageCatalog['body'], 'src="' . $staffProductImage . '"')
+            && str_contains($imageDetail['body'], 'src="' . $staffProductImage . '"')
+            && $ownerProductImage !== null
+            && str_contains($ownerImageCatalog['body'], 'src="' . $ownerProductImage . '"')
+            && str_contains($ownerImageDetail['body'], 'src="' . $ownerProductImage . '"'),
+        'staff and owner product images appear in customer browsing and product details'
+    );
+    $ownerRemovePage = shop_test_request('/owner/products/edit?id=' . $productA, $cookieOwner);
+    $ownerRemoveSave = shop_test_request('/owner/products/save', $cookieOwner, 'POST', [
+        'csrf_token' => shop_test_token($ownerRemovePage['body']),
+        'product_id' => (string) $productA,
+        'category_id' => (string) $categoryId,
+        'sku' => 'SHOP-' . $tag . '-A',
+        'name' => 'Shop Test Updated ' . $tag,
+        'unit' => 'piece',
+        'cost_price' => '1.25',
+        'selling_price' => '2.75',
+        'reorder_level' => '2',
+        'description' => 'Updated by staff listing test',
+        'remove_image' => '1',
+    ]);
+    $removedOwnerProduct = catalog_product($productA);
+    shop_test_check(str_contains($ownerRemovePage['body'], 'name="remove_image"'), 'owner edit form exposes image removal');
+    shop_test_check(
+        $ownerRemoveSave['status'] === 303 && ($removedOwnerProduct['image_path'] ?? null) === null,
+        'owners can remove a product image from the catalog'
+    );
     $setLowStockThreshold = $pdo->prepare('UPDATE products SET reorder_level = 5 WHERE id = ?');
     $setLowStockThreshold->execute([$productA]);
-    $customerLogin = shop_test_login($customerUsername, $cookieCustomer);
-    shop_test_check($customerLogin['status'] === 303 && parse_url($customerLogin['location'], PHP_URL_PATH) === '/shop', 'customer can sign in to the shop');
+    if ($ownerProductImage !== null) {
+        clearstatcache(true, dirname(__DIR__) . $ownerProductImage);
+    }
+    shop_test_check(
+        $ownerProductImage !== null && !is_file(dirname(__DIR__) . $ownerProductImage),
+        'removed product images are deleted from storage'
+    );
+    $customerPagePaths = ['/','/shop','/shop/products','/shop/track','/shop/orders','/shop/cart','/shop/checkout'];
+    $customerShellConsistent = true;
+    foreach ($customerPagePaths as $customerPagePath) {
+        $customerPage = shop_test_request($customerPagePath, $cookieCustomer);
+        $customerShellConsistent = $customerShellConsistent
+            && $customerPage['status'] === 200
+            && str_contains($customerPage['body'], 'class="shop-header"')
+            && str_contains($customerPage['body'], 'class="public-home-footer"')
+            && str_contains($customerPage['body'], '/assets/css/customer.css');
+    }
+    shop_test_check($customerShellConsistent, 'customer pages share the same header, footer, and layout stylesheet');
+    $orders = shop_test_request('/shop/orders', $cookieCustomer);
+    shop_test_check(
+        str_contains($orders['body'], 'class="shop-header"')
+            && str_contains($orders['body'], 'class="shop-header-main"')
+            && str_contains($orders['body'], 'class="shop-tab-navigation"')
+            && !str_contains($orders['body'], '<span>Construction Supply</span>')
+            && str_contains($orders['body'], 'data-shop-menu-toggle')
+            && str_contains($orders['body'], 'aria-current="page">Order History</a>'),
+        'customer order history uses the responsive shop navigation'
+    );
     $categoryPage = shop_test_request('/shop/products?category=' . rawurlencode((string) catalog_category($categoryId)['slug']), $cookieCustomer);
     $categorySlug = (string) catalog_category($categoryId)['slug'];
+    $detailReturnPage = shop_test_request('/shop/product?id=' . $productA, $cookieCustomer);
+    $returnAddResponse = shop_test_request('/shop/cart/add', $cookieCustomer, 'POST', [
+        'csrf_token' => shop_test_token($categoryPage['body']),
+        'product_id' => (string) $productA,
+        'quantity' => '1',
+        'return_to' => '/shop/products?category=' . rawurlencode($categorySlug),
+    ]);
+    $returnCartPage = shop_test_request('/shop/cart', $cookieCustomer);
+    $returnRemoveResponse = shop_test_request('/shop/cart/remove', $cookieCustomer, 'POST', [
+        'csrf_token' => shop_test_token($returnCartPage['body']),
+        'product_id' => (string) $productA,
+    ]);
+    $emptyReturnCart = shop_test_request('/shop/cart', $cookieCustomer);
+    $ajaxAddResponse = shop_test_request('/shop/cart/add', $cookieCustomer, 'POST', [
+        'csrf_token' => shop_test_token($categoryPage['body']),
+        'product_id' => (string) $productA,
+        'quantity' => '1',
+        'return_to' => '/shop/products?category=' . rawurlencode($categorySlug),
+    ], ['Accept: application/json']);
+    $ajaxAddResult = json_decode($ajaxAddResponse['body'], true);
+    $ajaxCartPage = shop_test_request('/shop/cart', $cookieCustomer);
+    $ajaxRemoveResponse = shop_test_request('/shop/cart/remove', $cookieCustomer, 'POST', [
+        'csrf_token' => shop_test_token($ajaxCartPage['body']),
+        'product_id' => (string) $productA,
+    ]);
+    $emptyAjaxCart = shop_test_request('/shop/cart', $cookieCustomer);
+    shop_test_check(
+        str_contains($categoryPage['body'], 'name="return_to" value="/shop/products?category=' . rawurlencode($categorySlug) . '"')
+            && str_contains($detailReturnPage['body'], 'name="return_to" value="/shop/product?id=' . $productA . '"'),
+        'add-to-cart forms retain their current catalog or product page'
+    );
+    shop_test_check(
+        str_contains($returnCartPage['body'], 'class="customer-cart-items"')
+            && str_contains($returnCartPage['body'], 'class="customer-cart-item"')
+            && str_contains($returnCartPage['body'], 'class="customer-cart-summary"')
+            && str_contains($returnCartPage['body'], 'class="customer-cart-quantity-form"')
+            && str_contains($returnCartPage['body'], 'data-shop-cart-count'),
+        'cart page renders styled item controls, summary, and live header count'
+    );
+    shop_test_check(
+        $returnAddResponse['status'] === 303
+            && parse_url($returnAddResponse['location'], PHP_URL_PATH) === '/shop/products'
+            && parse_url($returnAddResponse['location'], PHP_URL_QUERY) === 'category=' . rawurlencode($categorySlug)
+            && $returnRemoveResponse['status'] === 303
+            && str_contains($emptyReturnCart['body'], 'Your cart is empty'),
+        'adding an item keeps the customer on the selected catalog page'
+    );
+    shop_test_check(
+        $ajaxAddResponse['status'] === 200
+            && $ajaxAddResponse['location'] === ''
+            && is_array($ajaxAddResult)
+            && ($ajaxAddResult['success'] ?? false) === true
+            && ($ajaxAddResult['cart_count'] ?? null) === 1
+            && $ajaxRemoveResponse['status'] === 303
+            && str_contains($emptyAjaxCart['body'], 'Your cart is empty'),
+        'asynchronous add-to-cart returns the updated count without redirecting'
+    );
     $headerBrandPosition = strpos($categoryPage['body'], 'class="shop-brand"');
     $headerNavigationPosition = strpos($categoryPage['body'], 'class="shop-tab-navigation"');
     $headerSearchPosition = strpos($categoryPage['body'], 'id="shop-header-search"');
     $headerActionsPosition = strpos($categoryPage['body'], 'class="shop-header-actions"');
     shop_test_check(
         $categoryPage['status'] === 200
-            && str_contains($categoryPage['body'], 'Shop Test Updated ' . $tag)
-            && str_contains($categoryPage['body'], 'Low stock · 5 piece left')
-            && str_contains($categoryPage['body'], 'Out of stock')
-            && str_contains($categoryPage['body'], 'href="/shop/products?category=' . $categorySlug . '"')
-            && str_contains($categoryPage['body'], '>All</a>'),
-        'catalog shows database stock states and category filter chips'
+            && str_contains($categoryPage['body'], 'Shop Test Updated ' . $tag),
+        'catalog displays the live filtered products'
+    );
+    shop_test_check(str_contains($categoryPage['body'], 'Low stock · 5 piece left'), 'catalog shows low-stock quantities');
+    shop_test_check(str_contains($categoryPage['body'], 'Out of stock'), 'catalog shows out-of-stock status');
+    shop_test_check(
+        str_contains($categoryPage['body'], 'href="/shop/products?category=' . $categorySlug . '"')
+            && str_contains($categoryPage['body'], '>All</a>')
+            && str_contains($categoryPage['body'], 'class="customer-product-grid"')
+            && str_contains($categoryPage['body'], 'class="customer-product-card"'),
+        'catalog renders category filters and modern product cards'
     );
     shop_test_check(
         str_contains($categoryPage['body'], 'class="shop-info-strip"')
@@ -336,12 +537,23 @@ try {
         'quantity' => '1',
     ]);
     shop_test_check($invalidAdd['status'] === 403 && (int) catalog_product($productA)['quantity'] === 5, 'cart rejects an invalid CSRF token without changing stock');
+    shop_test_check(
+        str_contains($catalogPage['body'], 'name="return_to" value="/shop/products?q=' . rawurlencode($tag) . '"')
+            && str_contains($detailReturnPage['body'], 'name="return_to" value="/shop/product?id=' . $productA . '"'),
+        'add-to-cart forms retain their current catalog or product page'
+    );
     $addResponse = shop_test_request('/shop/cart/add', $cookieCustomer, 'POST', [
         'csrf_token' => shop_test_token($catalogPage['body']),
         'product_id' => (string) $productA,
         'quantity' => '2',
+        'return_to' => '/shop/products?q=' . rawurlencode($tag),
     ]);
-    shop_test_check($addResponse['status'] === 303 && parse_url($addResponse['location'], PHP_URL_PATH) === '/shop/cart', 'customer can add an in-stock item to cart');
+    shop_test_check(
+        $addResponse['status'] === 303
+            && parse_url($addResponse['location'], PHP_URL_PATH) === '/shop/products'
+            && parse_url($addResponse['location'], PHP_URL_QUERY) === 'q=' . rawurlencode($tag),
+        'customer can add an in-stock item and stay on the filtered catalog page'
+    );
     shop_test_check((int) catalog_product($productA)['quantity'] === 5, 'adding to cart does not reserve or deduct inventory');
     $cartPage = shop_test_request('/shop/cart', $cookieCustomer);
     shop_test_check(str_contains($cartPage['body'], 'Shop Test Updated ' . $tag) && str_contains($cartPage['body'], '₱5.50'), 'cart renders live product quantity and subtotal');
@@ -380,7 +592,6 @@ try {
     $emptyCart = shop_test_request('/shop/cart', $cookieCustomer);
     shop_test_check($removeResponse['status'] === 303 && str_contains($emptyCart['body'], 'Your cart is empty'), 'customer can remove an item from the cart');
     $tracking = shop_test_request('/shop/track', $cookieCustomer);
-    $orders = shop_test_request('/shop/orders', $cookieCustomer);
     shop_test_check(str_contains($tracking['body'], 'not enabled yet') && !str_contains($tracking['body'], 'ORD-4091'), 'tracking page does not fabricate order status');
     shop_test_check(str_contains($orders['body'], 'no online orders to display') && !str_contains($orders['body'], 'ORD-4091'), 'order history does not show sample purchases');
     shop_test_check(str_contains($emptyCart['body'], 'Cart (0)'), 'shared shop navigation displays the live cart count');
@@ -408,7 +619,7 @@ try {
     if (isset($tag)) {
         shop_test_cleanup($pdo, $tag);
     }
-    foreach ([$serverLog, $cookieStaff, $cookieCustomer] as $tempFile) {
+    foreach ([$serverLog, $cookieStaff, $cookieCustomer, $cookieOwner, $testImage, $testBadImage] as $tempFile) {
         if (is_string($tempFile) && is_file($tempFile)) {
             unlink($tempFile);
         }

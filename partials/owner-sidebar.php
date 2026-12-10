@@ -22,6 +22,10 @@
           <span class="material-symbols-outlined text-title-lg" aria-hidden="true">receipt_long</span>
           <span data-design-text-token="label-lg">Sales History</span>
         </a>
+        <a href="/owner/pos" class="rcs-nav-link flex items-center gap-3 min-h-[44px] px-3 py-2.5 rounded-xl text-on-surface hover:bg-primary-tint hover:text-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap" <?= $currentPath === '/owner/pos' ? 'aria-current="page"' : '' ?>>
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">point_of_sale</span>
+          <span data-design-text-token="label-lg">POS Register</span>
+        </a>
       </div>
 
       <div class="flex flex-col gap-1">

@@ -23,6 +23,97 @@
     });
   });
 
+  const updateShopCartCount = (value) => {
+    const counter = document.querySelector('[data-shop-cart-count]');
+    if (!counter) return;
+    const count = Math.max(0, Math.trunc(Number(value)));
+    if (!Number.isFinite(count)) return;
+    counter.textContent = String(count);
+    counter.closest('[data-shop-cart-link]')?.setAttribute('aria-label', `Cart (${count})`);
+    counter.classList.remove('is-updating');
+    void counter.offsetWidth;
+    counter.classList.add('is-updating');
+    window.setTimeout(() => counter.classList.remove('is-updating'), 450);
+  };
+
+  const showShopCartFeedback = (message, isError = false) => {
+    let toast = document.getElementById('shop-cart-feedback');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'shop-cart-feedback';
+      toast.className = 'shop-cart-toast';
+      toast.setAttribute('aria-live', 'polite');
+      document.body.append(toast);
+    }
+    toast.classList.toggle('shop-cart-toast--error', isError);
+    toast.setAttribute('role', isError ? 'alert' : 'status');
+    toast.textContent = message;
+    toast.hidden = false;
+    window.clearTimeout(toast.dismissTimer);
+    toast.dismissTimer = window.setTimeout(() => { toast.hidden = true; }, 3200);
+  };
+
+  document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.matches('form[data-cart-add]')) return;
+    event.preventDefault();
+    if (form.dataset.cartSubmitting === 'true') return;
+    form.dataset.cartSubmitting = 'true';
+
+    const button = form.querySelector('button[type="submit"]');
+    const originalMarkup = button?.innerHTML;
+    let added = false;
+    if (button) {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      button.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">progress_activity</span><span>Adding…</span>';
+    }
+
+    try {
+      const response = await fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+      const result = await response.json().catch(() => null);
+      if (response.status === 401) {
+        window.location.assign(result?.login_url || '/login');
+        return;
+      }
+      if (!response.ok || !result || result.success !== true) {
+        throw new Error(result?.message || 'The item could not be added. Please try again.');
+      }
+      updateShopCartCount(result.cart_count);
+      showShopCartFeedback(result.message || 'Item added to your cart.');
+      added = true;
+      if (button) {
+        button.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>Added</span>';
+      }
+    } catch (error) {
+      showShopCartFeedback(error instanceof Error ? error.message : 'The item could not be added. Please try again.', true);
+    } finally {
+      if (button) {
+        button.removeAttribute('aria-busy');
+        if (added && originalMarkup !== undefined) {
+          window.setTimeout(() => {
+            if (button.isConnected) {
+              button.innerHTML = originalMarkup;
+              button.disabled = false;
+            }
+            delete form.dataset.cartSubmitting;
+          }, 1000);
+        } else {
+          button.innerHTML = originalMarkup || '';
+          button.disabled = false;
+          delete form.dataset.cartSubmitting;
+        }
+      } else {
+        delete form.dataset.cartSubmitting;
+      }
+    }
+  });
+
   document.querySelectorAll('form[data-filter-form] select').forEach((select) => {
     select.addEventListener('change', () => select.form?.requestSubmit());
   });

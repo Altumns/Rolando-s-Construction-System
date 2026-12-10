@@ -1,9 +1,8 @@
 <?php
 $pageTitle = 'POS Register — Rolando Construction Supply';
 $bodyClass = 'bg-background text-on-surface font-body min-h-[1024px] flex';
+echo current_user()['role'] === 'owner' ? '<!-- RCS:OWNER_SIDEBAR -->' : '<!-- RCS:STAFF_SIDEBAR -->';
 echo <<<'PAGE'
-<!-- Staff Persistent Left Sidebar (Shared Shell) -->
-  <!-- RCS:STAFF_SIDEBAR -->
   <div class="flex-1 flex flex-col min-w-0">
     <header class="bg-surface border-b border-border px-8 py-4 flex flex-wrap items-center justify-between gap-4" style="height: var(--rcs-header-height);">
       <div>
@@ -11,14 +10,14 @@ echo <<<'PAGE'
         <p class="font-body text-body-md text-on-surface-muted">Tap items on the left to add them to the customer's counter bill</p>
       </div>
       <div class="flex items-center gap-3">
-        <a href="/staff/sales" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 bg-surface hover:bg-primary-tint text-primary border border-primary font-label text-label-lg rounded whitespace-nowrap"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>Sales History</a>
-        <a href="/staff/orders" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 bg-surface hover:bg-primary-tint text-primary border border-primary font-label text-label-lg rounded whitespace-nowrap"><span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>Online Orders · Preview</a>
+        <a href="<!-- RCS:POS_SALES_ROUTE -->" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 bg-surface hover:bg-primary-tint text-primary border border-primary font-label text-label-lg rounded whitespace-nowrap"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>Sales History</a>
+        <a href="<!-- RCS:POS_ORDERS_ROUTE -->" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 bg-surface hover:bg-primary-tint text-primary border border-primary font-label text-label-lg rounded whitespace-nowrap"><span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>Online Orders · Preview</a>
       </div>
     </header>
 
     <main class="p-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
       <section aria-label="Select Products" class="lg:col-span-7 flex flex-col gap-4">
-        <form action="/staff/pos" method="get" data-filter-form class="bg-surface border border-border rounded-xl p-4 flex flex-col gap-3">
+        <form action="<!-- RCS:POS_ROUTE -->" method="get" data-filter-form class="bg-surface border border-border rounded-xl p-4 flex flex-col gap-3">
           <label class="relative flex items-center">
             <span class="material-symbols-outlined text-title-lg text-on-surface-muted absolute left-3.5 pointer-events-none" aria-hidden="true">search</span>
             <input type="search" name="q" value="<!-- RCS:POS_SEARCH -->" placeholder="Search item name or scan SKU..." class="min-h-[44px] w-full pl-11 pr-4 py-2.5 bg-background border border-border-strong rounded text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus-visible:ring-2 focus-visible:ring-primary focus:outline-none">
@@ -35,7 +34,7 @@ echo <<<'PAGE'
       </section>
 
       <aside aria-label="Current Counter Bill" class="lg:col-span-5 bg-surface border border-border rounded-xl p-5 flex flex-col gap-5">
-        <form action="/staff/checkout" method="post" data-backend-form id="pos-checkout" class="flex flex-col gap-5">
+        <form action="<!-- RCS:POS_CHECKOUT_ROUTE -->" method="post" data-backend-form id="pos-checkout" class="flex flex-col gap-5">
           <input type="hidden" name="idempotency_key" value="<!-- RCS:POS_IDEMPOTENCY -->">
           <div class="flex items-center justify-between gap-2 pb-3 border-b border-border">
             <div class="flex items-center gap-2.5 min-w-0"><h2 class="font-headline text-headline-md text-on-surface whitespace-nowrap">Current Bill</h2><span class="font-mono text-mono-md text-on-surface-muted">Cash sale</span></div>

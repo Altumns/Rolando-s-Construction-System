@@ -19,7 +19,7 @@ $screens = [
     'owner_dashboard', 'owner_inventory_dashboard', 'owner_products', 'owner_stock_in', 'owner_stock_out',
     'owner_adjust_stock', 'owner_low_stock', 'owner_stock_counts',
     'owner_categories', 'owner_product_form', 'owner_stock_history',
-    'owner_sales_history', 'assistant_sales_history', 'assistant_sale_receipt',
+    'owner_sales_history', 'owner_pos_register', 'assistant_sales_history', 'assistant_sale_receipt',
     'assistant_dashboard', 'assistant_pos_register', 'assistant_online_orders', 'assistant_customers',
     'staff_products', 'staff_product_form',
     'owner_orders', 'owner_suppliers', 'owner_deliveries',
@@ -42,6 +42,7 @@ $pageFiles = [
     'owner_stock_out' => 'owner/stock_out', 'owner_adjust_stock' => 'owner/adjust_stock',
     'owner_low_stock' => 'owner/low_stock', 'owner_stock_counts' => 'owner/stock_counts',
     'owner_stock_history' => 'owner/stock_history', 'owner_sales_history' => 'owner/sales_history',
+    'owner_pos_register' => 'staff/pos_register',
     'assistant_dashboard' => 'staff/dashboard', 'assistant_pos_register' => 'staff/pos_register',
     'assistant_sales_history' => 'staff/sales_history', 'assistant_sale_receipt' => 'staff/sale_receipt',
     'assistant_customers' => 'staff/customers', 'assistant_online_orders' => 'staff/online_orders',
@@ -67,7 +68,8 @@ $routes = [
     '/owner/products/edit' => 'owner_product_form', '/owner/products/save' => 'owner_product_form',
     '/owner/products/archive' => 'owner_inventory_dashboard', '/owner/products/restore' => 'owner_inventory_dashboard',
     '/owner/categories' => 'owner_categories', '/owner/stock-movements' => 'owner_stock_history',
-    '/owner/sales' => 'owner_sales_history', '/staff/sales' => 'assistant_sales_history',
+    '/owner/sales' => 'owner_sales_history', '/owner/pos' => 'owner_pos_register',
+    '/staff/sales' => 'assistant_sales_history',
     '/sales/receipt' => 'assistant_sale_receipt',
     '/owner/stock-in' => 'owner_stock_in',
     '/owner/stock-out' => 'owner_stock_out', '/owner/adjust-stock' => 'owner_adjust_stock',
@@ -107,6 +109,10 @@ if ($basePath !== '' && str_starts_with($route, $basePath . '/')) {
     $route = substr($route, strlen($basePath));
 }
 $route = rtrim($route, '/') ?: '/';
+$requestQuery = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_QUERY);
+$shopCartReturnTo = in_array($route, ['/shop/products', '/shop/product'], true)
+    ? $route . (is_string($requestQuery) && $requestQuery !== '' ? '?' . $requestQuery : '')
+    : '/shop/products';
 $fallback = str_starts_with($route, '/owner/') ? 'owner_dashboard'
     : (str_starts_with($route, '/staff/') ? 'assistant_dashboard'
     : (str_starts_with($route, '/shop/') ? 'shop_homepage_shop' : 'login_login'));
@@ -163,6 +169,8 @@ function set_notice(string $type, string $message): void
 }
 
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+$isCartAddAjax = $route === '/shop/cart/add'
+    && str_contains(strtolower($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
 $shopScreens = [
     'shop_homepage_shop', 'product_catalog_shop_products', 'product_details_shop_product',
     'shopping_cart_shop_cart', 'checkout_shop_checkout', 'order_tracking_shop_track', 'order_history_shop_orders',
@@ -170,8 +178,17 @@ $shopScreens = [
 $user = current_user();
 $isShopPath = $route === '/shop' || str_starts_with($route, '/shop/');
 $publicShopPaths = ['/shop', '/shop/products', '/shop/product', '/shop/track'];
-$requiresAuth = $isShopPath && !in_array($route, $publicShopPaths, true);
+$protectedShopScreens = ['shopping_cart_shop_cart', 'checkout_shop_checkout', 'order_history_shop_orders'];
+$requiresAuth = ($isShopPath && !in_array($route, $publicShopPaths, true))
+    || in_array($screen, $protectedShopScreens, true);
 if ($user === null && $requiresAuth) {
+    if ($isCartAddAjax) {
+        shop_cart_json_response([
+            'success' => false,
+            'message' => 'Please sign in to add items to your cart.',
+            'login_url' => $basePath . '/login',
+        ], 401);
+    }
     $_SESSION['_flash_login_error'] ??= 'Please sign in to access your cart, checkout, or orders.';
     redirect('/login');
 }
@@ -181,10 +198,16 @@ if ($route === '/logout' && $method !== 'POST') {
 }
 
 if ($method === 'POST' && !csrf_is_valid($_POST['csrf_token'] ?? null)) {
+    if ($isCartAddAjax) {
+        shop_cart_json_response(['success' => false, 'message' => 'Your session expired. Refresh the page and try again.'], 403);
+    }
     response_page(403, 'Request expired', 'This form could not be verified. Return to the page and try again.');
 }
 
 if ($method === 'POST' && in_array($route, ['/shop/cart/add', '/shop/cart/update', '/shop/cart/remove'], true)) {
+    $cartReturnTo = $route === '/shop/cart/add'
+        ? shop_cart_return_path($_POST['return_to'] ?? null)
+        : '/shop/cart';
     try {
         $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if (!$productId) {
@@ -192,8 +215,16 @@ if ($method === 'POST' && in_array($route, ['/shop/cart/add', '/shop/cart/update
         }
         if ($route === '/shop/cart/add') {
             shop_cart_add((int) $productId, $_POST['quantity'] ?? null);
-            set_notice('success', 'Item added to your cart. Inventory has not been reserved or changed.');
-            redirect('/shop/cart');
+            $message = 'Item added to your cart. Inventory has not been reserved or changed.';
+            if ($isCartAddAjax) {
+                shop_cart_json_response([
+                    'success' => true,
+                    'cart_count' => shop_cart_count(),
+                    'message' => $message,
+                ]);
+            }
+            set_notice('success', $message);
+            redirect($cartReturnTo);
         }
         if ($route === '/shop/cart/update') {
             shop_cart_set_quantity((int) $productId, $_POST['quantity'] ?? null);
@@ -204,12 +235,26 @@ if ($method === 'POST' && in_array($route, ['/shop/cart/add', '/shop/cart/update
         set_notice('success', 'Item removed from your cart.');
         redirect('/shop/cart');
     } catch (InvalidArgumentException|DomainException $error) {
+        if ($isCartAddAjax) {
+            shop_cart_json_response([
+                'success' => false,
+                'cart_count' => shop_cart_count(),
+                'message' => $error->getMessage(),
+            ], 422);
+        }
         set_notice('error', $error->getMessage());
     } catch (PDOException $error) {
         error_log('RCS shop cart database error: ' . $error->getMessage());
+        if ($isCartAddAjax) {
+            shop_cart_json_response([
+                'success' => false,
+                'cart_count' => shop_cart_count(),
+                'message' => 'Your cart could not be updated. Please try again.',
+            ], 500);
+        }
         set_notice('error', 'Your cart could not be updated. Please try again.');
     }
-    redirect($route === '/shop/cart/add' ? '/shop/products' : '/shop/cart');
+    redirect($route === '/shop/cart/add' ? $cartReturnTo : '/shop/cart');
 }
 
 if ($route === '/shop/checkout' && $method === 'POST') {
@@ -348,7 +393,7 @@ if ($route === '/logout' && $method === 'POST') {
     redirect('/login');
 }
 
-$ownerScreens = ['owner_dashboard', 'owner_inventory_dashboard', 'owner_products', 'owner_stock_in', 'owner_stock_out', 'owner_adjust_stock', 'owner_low_stock', 'owner_stock_counts', 'owner_categories', 'owner_product_form', 'owner_stock_history', 'owner_sales_history', 'owner_orders', 'owner_suppliers', 'owner_units', 'owner_reports', 'owner_users', 'owner_settings', 'owner_profile'];
+$ownerScreens = ['owner_dashboard', 'owner_inventory_dashboard', 'owner_products', 'owner_stock_in', 'owner_stock_out', 'owner_adjust_stock', 'owner_low_stock', 'owner_stock_counts', 'owner_categories', 'owner_product_form', 'owner_stock_history', 'owner_sales_history', 'owner_pos_register', 'owner_orders', 'owner_suppliers', 'owner_units', 'owner_reports', 'owner_users', 'owner_settings', 'owner_profile'];
 $staffScreens = ['assistant_dashboard', 'assistant_pos_register', 'assistant_online_orders', 'assistant_customers', 'assistant_sales_history', 'assistant_sale_receipt', 'staff_products', 'staff_product_form', 'staff_suppliers', 'staff_purchase_orders', 'staff_inventory', 'staff_stock_in', 'staff_stock_counts', 'staff_reports', 'staff_profile'];
 if (str_starts_with($route, '/owner/') || in_array($screen, $ownerScreens, true)) {
     require_role(['owner']);
@@ -415,7 +460,7 @@ if ($method === 'POST' && in_array($route, ['/owner/profile/save', '/staff/profi
     redirect($route === '/owner/profile/save' ? '/owner/profile' : '/staff/profile');
 }
 
-if ($method === 'POST' && (str_starts_with($route, '/owner/') || in_array($route, ['/staff/stock-in'], true))) {
+if ($method === 'POST' && $route !== '/owner/checkout' && (str_starts_with($route, '/owner/') || in_array($route, ['/staff/stock-in'], true))) {
     try {
         if ($route === '/owner/sales/void') {
             $saleId = filter_var($_POST['sale_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -441,7 +486,7 @@ if ($method === 'POST' && (str_starts_with($route, '/owner/') || in_array($route
         }
 
         if ($route === '/owner/products/save') {
-            catalog_save_product($_POST);
+            catalog_save_product($_POST, $_FILES['image'] ?? null);
             set_notice('success', 'Product details saved. Stock quantities were not changed.');
             redirect('/owner/products');
         }
@@ -547,7 +592,8 @@ if ($method === 'POST' && (str_starts_with($route, '/owner/') || in_array($route
     redirect(in_array($route, ['/owner/stock-in', '/owner/stock-out', '/owner/adjust-stock', '/staff/stock-in'], true) ? $route : (str_starts_with($route, '/staff/') ? '/staff/inventory' : '/owner/inventory'));
 }
 
-if ($method === 'POST' && $route === '/staff/checkout') {
+if ($method === 'POST' && in_array($route, ['/staff/checkout', '/owner/checkout'], true)) {
+    $posPath = $route === '/owner/checkout' ? '/owner/pos' : '/staff/pos';
     try {
         $nonce = (string) ($_POST['idempotency_key'] ?? '');
         $isRetry = preg_match('/\A[a-f0-9]{64}\z/', $nonce)
@@ -569,19 +615,19 @@ if ($method === 'POST' && $route === '/staff/checkout') {
         $_SESSION['pos_cart'] = is_array($_POST['items'] ?? null) ? $_POST['items'] : [];
         $_SESSION['pos_cash_received'] = (string) ($_POST['cash_received'] ?? '');
         set_notice('error', $error->getMessage());
-        redirect('/staff/pos');
+        redirect($posPath);
     } catch (Throwable $error) {
         error_log('RCS checkout error: ' . $error->getMessage());
         $_SESSION['pos_cart'] = is_array($_POST['items'] ?? null) ? $_POST['items'] : [];
         $_SESSION['pos_cash_received'] = (string) ($_POST['cash_received'] ?? '');
         set_notice('error', 'The sale could not be completed. No partial changes were kept.');
-        redirect('/staff/pos');
+        redirect($posPath);
     }
 }
 
 if ($method === 'POST' && $route === '/staff/products/save') {
     try {
-        catalog_save_staff_product($_POST);
+        catalog_save_staff_product($_POST, $_FILES['image'] ?? null);
         set_notice('success', 'Product listing saved. Stock and cost details were not changed.');
         redirect('/staff/products');
     } catch (InvalidArgumentException|DomainException $error) {
@@ -591,6 +637,9 @@ if ($method === 'POST' && $route === '/staff/products/save') {
         set_notice('error', $error->getCode() === '23000'
             ? 'A product with that SKU or barcode already exists.'
             : 'The product listing could not be saved. Check the database and try again.');
+    } catch (Throwable $error) {
+        error_log('RCS staff product save error: ' . $error->getMessage());
+        set_notice('error', 'The product listing could not be saved. Please try again.');
     }
     $productId = filter_var($_POST['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
     redirect($productId > 0 ? '/staff/products/edit?id=' . $productId : '/staff/products/new');
@@ -670,7 +719,7 @@ if (in_array($screen, ['staff_products', 'staff_product_form'], true)) {
         response_page(500, 'Product data unavailable', 'Product data could not be loaded. Check the database connection and try again.');
     }
 }
-if ($screen === 'assistant_pos_register') {
+if (in_array($screen, ['assistant_pos_register', 'owner_pos_register'], true)) {
     $viewData['search'] = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 120);
     $viewData['category_id'] = filter_var($_GET['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) ?: 0;
     $viewData['products'] = sales_active_products($viewData['search'], $viewData['category_id']);
@@ -893,6 +942,16 @@ $stockInCurrentLevel = $productSelected === null
     ? 'Choose a product above to view its current stock.'
     : 'Current stock: ' . number_format((int) $productSelected['quantity']) . ' ' . h($productSelected['unit']);
 $archiveActions = '';
+$productImagePreview = '';
+if ($screen === 'owner_product_form' && $productForForm !== null) {
+    $imagePath = catalog_product_image_url($productForForm['image_path'] ?? null);
+    if ($imagePath !== null) {
+        $productImagePreview = '<div class="flex flex-wrap items-center gap-4 rounded-xl border border-border p-3">'
+            . '<img src="' . h($imagePath) . '" alt="Current product image" width="96" height="96" style="width: 96px; height: 96px; object-fit: cover; border-radius: 8px;">'
+            . '<label class="inline-flex items-center gap-2 font-body text-body-sm text-on-surface">'
+            . '<input type="checkbox" name="remove_image" value="1">Remove current image</label></div>';
+    }
+}
 if ($screen === 'owner_product_form' && $productForForm !== null) {
     $restore = (bool) $productForForm['is_archived'];
     $archiveActions = '<form action="/owner/products/' . ($restore ? 'restore' : 'archive') . '" method="post" data-backend-form>'
@@ -946,6 +1005,7 @@ $pageReplacements = [
     '<!-- RCS:PRODUCT_BARCODE -->' => h($productForForm['barcode'] ?? ''),
     '<!-- RCS:PRODUCT_NAME -->' => h($productForForm['name'] ?? ''),
     '<!-- RCS:PRODUCT_DESCRIPTION -->' => h($productForForm['description'] ?? ''),
+    '<!-- RCS:PRODUCT_IMAGE_PREVIEW -->' => $productImagePreview,
     '<!-- RCS:PRODUCT_UNIT -->' => h($productForForm['unit'] ?? 'piece'),
     '<!-- RCS:PRODUCT_COST_PRICE -->' => h($productForForm['cost_price'] ?? '0.00'),
     '<!-- RCS:PRODUCT_SELLING_PRICE -->' => h($productForForm['selling_price'] ?? ''),
@@ -967,15 +1027,19 @@ $pageReplacements = [
         ? render_dashboard_low_stock($viewData['dashboard']['low_stock_products'] ?? [])
         : '',
     '<!-- RCS:POS_SEARCH -->' => h($viewData['search'] ?? ''),
-    '<!-- RCS:POS_CATEGORY_OPTIONS -->' => $screen === 'assistant_pos_register'
+    '<!-- RCS:POS_CATEGORY_OPTIONS -->' => in_array($screen, ['assistant_pos_register', 'owner_pos_register'], true)
         ? '<option value="0">All Items</option>' . implode('', array_map(
         static fn(array $category): string => '<option value="' . (int) $category['id'] . '"' . ((int) ($viewData['category_id'] ?? 0) === (int) $category['id'] ? ' selected' : '') . '>' . h($category['name']) . '</option>',
         $viewData['categories'] ?? []
     ))
         : '',
-    '<!-- RCS:POS_PRODUCT_TILES -->' => $screen === 'assistant_pos_register'
+    '<!-- RCS:POS_PRODUCT_TILES -->' => in_array($screen, ['assistant_pos_register', 'owner_pos_register'], true)
         ? sales_render_product_tiles($viewData['products'] ?? [])
         : '',
+    '<!-- RCS:POS_ROUTE -->' => $screen === 'owner_pos_register' ? '/owner/pos' : '/staff/pos',
+    '<!-- RCS:POS_CHECKOUT_ROUTE -->' => $screen === 'owner_pos_register' ? '/owner/checkout' : '/staff/checkout',
+    '<!-- RCS:POS_SALES_ROUTE -->' => $screen === 'owner_pos_register' ? '/owner/sales' : '/staff/sales',
+    '<!-- RCS:POS_ORDERS_ROUTE -->' => $screen === 'owner_pos_register' ? '/owner/orders' : '/staff/orders',
     '<!-- RCS:POS_CART -->' => sales_render_cart($viewData['cart'] ?? [], $viewData['cart_products'] ?? []),
     '<!-- RCS:POS_IDEMPOTENCY -->' => h($viewData['idempotency_key'] ?? ''),
     '<!-- RCS:POS_CASH -->' => h($_SESSION['pos_cash_received'] ?? ''),
@@ -1046,7 +1110,7 @@ $backendScreens = [
     'owner_dashboard', 'owner_orders', 'owner_suppliers', 'staff_suppliers', 'staff_purchase_orders',
     'owner_inventory_dashboard', 'owner_products', 'owner_stock_in', 'owner_stock_out', 'owner_adjust_stock',
     'owner_low_stock', 'owner_categories', 'owner_product_form', 'owner_stock_history',
-    'owner_sales_history', 'assistant_pos_register', 'assistant_sales_history', 'assistant_sale_receipt',
+    'owner_sales_history', 'owner_pos_register', 'assistant_pos_register', 'assistant_sales_history', 'assistant_sale_receipt',
     'staff_products', 'staff_product_form', 'shop_homepage_shop', 'product_catalog_shop_products',
     'product_details_shop_product', 'shopping_cart_shop_cart', 'checkout_shop_checkout',
     'order_tracking_shop_track', 'order_history_shop_orders',
@@ -1063,6 +1127,7 @@ $backendScreens = [
   <link rel="stylesheet" href="<?= h($basePath) ?>/assets/css/components.css">
   <?php if (in_array($screen, ['homepage_homepage', 'shop_homepage_shop', 'product_catalog_shop_products', 'product_details_shop_product', 'shopping_cart_shop_cart', 'checkout_shop_checkout', 'order_tracking_shop_track', 'order_history_shop_orders'], true)): ?>
   <link rel="stylesheet" href="<?= h($basePath) ?>/assets/css/homepage.css">
+  <link rel="stylesheet" href="<?= h($basePath) ?>/assets/css/customer.css">
   <?php endif; ?>
 </head>
 <body class="<?= h($bodyClass) ?>">
